@@ -260,7 +260,7 @@ export default function RhythmLab({ lab }: RhythmLabProps) {
                   ? { background: "var(--accent-amber)", opacity: 0.9 }
                   : accuracy === "off"
                     ? { background: "var(--accent-coral)", opacity: 0.7 }
-                    : { background: "linear-gradient(135deg, var(--accent-teal), #4a8578)" }
+                    : { background: "var(--ink)", color: "var(--paper)" }
             }
           >
             {isActive ? "TAP" : "START"}

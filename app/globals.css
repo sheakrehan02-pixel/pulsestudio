@@ -3,25 +3,25 @@
 @tailwind utilities;
 
 :root {
-  --bg-deep: #16110e;
-  --bg-surface: #221a15;
-  --bg-elevated: #2c221b;
-  --paper: #f3eadc;
-  --ink: #1b140f;
-  --brass: #c4a46a;
-  --accent-teal: #c4a46a;
-  --accent-teal-soft: rgba(196, 164, 106, 0.16);
-  --accent-coral: #b85a45;
-  --accent-coral-soft: rgba(184, 90, 69, 0.18);
-  --accent-amber: #d7b06a;
-  --accent-amber-soft: rgba(215, 176, 106, 0.16);
-  --text-primary: #f3eadc;
-  --text-secondary: #d8cbb8;
-  --text-muted: #a89884;
-  --border-subtle: rgba(243, 234, 220, 0.12);
-  --border-warm: rgba(196, 164, 106, 0.28);
-  --font-display: 'Newsreader', Georgia, serif;
-  --font-body: 'Source Sans 3', 'Helvetica Neue', sans-serif;
+  --bg-deep: #cbb48a;
+  --bg-surface: #e6d3ae;
+  --bg-elevated: #f0e2c4;
+  --paper: #f3e6c8;
+  --ink: #3a2716;
+  --brass: #7a5424;
+  --accent-teal: #6b3f1d;
+  --accent-teal-soft: rgba(107, 63, 29, 0.12);
+  --accent-coral: #8a3b28;
+  --accent-coral-soft: rgba(138, 59, 40, 0.12);
+  --accent-amber: #8a5a22;
+  --accent-amber-soft: rgba(138, 90, 34, 0.14);
+  --text-primary: #3a2716;
+  --text-secondary: #5c432c;
+  --text-muted: #7a6248;
+  --border-subtle: rgba(90, 62, 32, 0.22);
+  --border-warm: rgba(122, 84, 36, 0.4);
+  --font-display: 'IM Fell English', 'Libre Baskerville', Georgia, serif;
+  --font-body: 'Source Serif 4', 'Libre Baskerville', Georgia, serif;
 }
 
 * {
@@ -34,24 +34,19 @@ html,
 body {
   max-width: 100vw;
   overflow-x: hidden;
-  background: var(--bg-deep);
+  background-color: #c4a574;
+  background-image:
+    linear-gradient(180deg, rgba(92, 58, 24, 0.18), rgba(92, 58, 24, 0.08)),
+    url("/textures/parchment.jpg");
+  background-size: auto, 420px 420px;
   color: var(--text-primary);
   font-family: var(--font-body);
   -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
 }
 
 body {
   min-height: 100vh;
   min-height: -webkit-fill-available;
-  overscroll-behavior: none;
-  -webkit-overflow-scrolling: touch;
-  touch-action: pan-y;
-}
-
-html {
-  min-height: -webkit-fill-available;
-  height: 100%;
 }
 
 .safe-area-inset-bottom {
@@ -60,43 +55,56 @@ html {
 
 ::-webkit-scrollbar {
   width: 8px;
-  height: 8px;
 }
 
 ::-webkit-scrollbar-track {
-  background: var(--bg-surface);
+  background: #d8c29a;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #6d5844;
-}
-
-.touch-manipulation {
-  touch-action: manipulation;
+  background: #8a6840;
 }
 
 .font-display {
   font-family: var(--font-display);
 }
 
+.parchment-page {
+  min-height: 100vh;
+  background-image:
+    linear-gradient(180deg, rgba(255, 244, 220, 0.28), rgba(120, 78, 32, 0.12)),
+    url("/textures/parchment.jpg");
+  background-size: auto, 380px 380px;
+}
+
 .paper-grain {
   background-image:
-    radial-gradient(rgba(255,255,255,0.05) 0.6px, transparent 0.6px),
-    radial-gradient(rgba(0,0,0,0.12) 0.5px, transparent 0.5px);
+    radial-gradient(rgba(90, 55, 20, 0.08) 0.6px, transparent 0.6px),
+    radial-gradient(rgba(255, 248, 230, 0.18) 0.5px, transparent 0.5px);
   background-size: 3px 3px, 5px 5px;
-  background-position: 0 0, 1px 2px;
-  mix-blend-mode: overlay;
+  mix-blend-mode: multiply;
 }
 
-.paper-card {
-  background: linear-gradient(180deg, rgba(44, 34, 27, 0.92), rgba(28, 21, 16, 0.94));
-  border: 1px solid var(--border-subtle);
-  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.28);
+.paper-card,
+.parchment-card {
+  background:
+    linear-gradient(180deg, rgba(255, 246, 226, 0.72), rgba(232, 210, 168, 0.82)),
+    url("/textures/parchment.jpg");
+  background-size: auto, 280px 280px;
+  border: 1px solid rgba(110, 74, 36, 0.28);
+  box-shadow:
+    0 1px 0 rgba(255, 248, 230, 0.55) inset,
+    0 10px 24px rgba(80, 50, 20, 0.12);
+  color: var(--ink);
 }
 
-.rule {
+.ink-rule {
   height: 1px;
-  background: linear-gradient(90deg, transparent, var(--brass), transparent);
+  background: linear-gradient(90deg, transparent, rgba(90, 58, 28, 0.45), transparent);
+}
+
+.photo-wash {
+  filter: sepia(0.28) saturate(0.82) contrast(1.04);
 }
 
 @media (prefers-reduced-motion: reduce) {

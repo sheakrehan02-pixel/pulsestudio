@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback, useRef } from "react";
+import { useState, useCallback, useRef, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   type AssessmentQuestion,
@@ -16,6 +16,9 @@ import {
   playErrorSound,
   playKick,
   playSnare,
+  stopAllAudio,
+  getPlaybackGeneration,
+  waitForAudio,
 } from "@/lib/audio";
 
 interface AssessmentRunnerProps {
@@ -39,6 +42,12 @@ export default function AssessmentRunner({
   const [memoryInput, setMemoryInput] = useState<number[]>([]);
   const [playing, setPlaying] = useState(false);
   const tapStartRef = useRef<number>(0);
+
+  useEffect(() => {
+    return () => {
+      stopAllAudio();
+    };
+  }, []);
 
   const q = questions[step];
   const progress = ((step + 1) / questions.length) * 100;
@@ -65,6 +74,9 @@ export default function AssessmentRunner({
 
   const playQuestionAudio = useCallback(async () => {
     if (!q) return;
+    stopAllAudio();
+    const generation = getPlaybackGeneration();
+    const stillCurrent = () => generation === getPlaybackGeneration();
     setPlaying(true);
     void playClickSound(500, 0.04);
 
@@ -74,91 +86,111 @@ export default function AssessmentRunner({
         const major = [261.63, 293.66, 329.63, 349.23, 392];
         const minor = [261.63, 293.66, 311.13, 349.23, 392];
         for (const f of major) {
-          await playPianoNote(f, 0.3);
-          await new Promise((r) => setTimeout(r, 250));
+          if (!stillCurrent()) return;
+          await playPianoNote(f, 0.45);
+          await waitForAudio(280);
         }
-        await new Promise((r) => setTimeout(r, 700));
+        await waitForAudio(700);
         for (const f of minor) {
-          await playPianoNote(f, 0.3);
-          await new Promise((r) => setTimeout(r, 250));
+          if (!stillCurrent()) return;
+          await playPianoNote(f, 0.45);
+          await waitForAudio(280);
         }
       } else if (waveA && waveB) {
         await playWaveNote(freq as number, waveA as OscillatorType, 0.5);
-        await new Promise((r) => setTimeout(r, 700));
+        await waitForAudio(700);
+        if (!stillCurrent()) return;
         await playWaveNote(freq as number, waveB as OscillatorType, 0.5);
       } else {
-        await playPianoNote(freqA as number, 0.5);
-        await new Promise((r) => setTimeout(r, 700));
-        await playPianoNote(freqB as number, 0.5);
+        await playPianoNote(freqA as number, 0.7);
+        await waitForAudio(700);
+        if (!stillCurrent()) return;
+        await playPianoNote(freqB as number, 0.7);
       }
     } else if (q.type === "interval-choice" && q.meta) {
       const { root, interval } = q.meta as { root: number; interval: number };
-      await playPianoNote(root, 0.5);
-      await new Promise((r) => setTimeout(r, 600));
-      await playPianoNote(root * Math.pow(2, interval / 12), 0.5);
+      await playPianoNote(root, 0.7);
+      await waitForAudio(600);
+      if (!stillCurrent()) return;
+      await playPianoNote(root * Math.pow(2, interval / 12), 0.7);
     } else if (q.type === "tempo-choice" && q.meta) {
       const { bpmA, bpmB } = q.meta as { bpmA: number; bpmB: number };
       for (let i = 0; i < 4; i++) {
+        if (!stillCurrent()) return;
         void playClickSound(900, 0.06);
-        await new Promise((r) => setTimeout(r, (60 / bpmA) * 1000));
+        await waitForAudio((60 / bpmA) * 1000);
       }
-      await new Promise((r) => setTimeout(r, 500));
+      await waitForAudio(500);
       for (let i = 0; i < 4; i++) {
+        if (!stillCurrent()) return;
         void playClickSound(700, 0.06);
-        await new Promise((r) => setTimeout(r, (60 / bpmB) * 1000));
+        await waitForAudio((60 / bpmB) * 1000);
       }
     } else if (q.type === "harmony-mood" && q.meta) {
       const moodType = (q.meta as { type?: string }).type;
       if (moodType === "progression") {
-        await playPianoNote(261.63, 0.5);
-        await new Promise((r) => setTimeout(r, 500));
-        await playPianoNote(392, 0.5);
-        await new Promise((r) => setTimeout(r, 500));
         await playPianoNote(261.63, 0.6);
-        await new Promise((r) => setTimeout(r, 900));
-        await playPianoNote(261.63, 0.5);
-        await new Promise((r) => setTimeout(r, 500));
-        await playPianoNote(311.13, 0.5);
-        await new Promise((r) => setTimeout(r, 500));
-        await playPianoNote(349.23, 0.6);
-      } else {
-        await playPianoNote(261.63, 0.6);
-        await new Promise((r) => setTimeout(r, 400));
-        await playPianoNote(329.63, 0.6);
-        await new Promise((r) => setTimeout(r, 400));
+        await waitForAudio(500);
+        if (!stillCurrent()) return;
         await playPianoNote(392, 0.6);
-        await new Promise((r) => setTimeout(r, 800));
-        await playPianoNote(246.94, 0.6);
-        await new Promise((r) => setTimeout(r, 400));
-        await playPianoNote(293.66, 0.6);
-        await new Promise((r) => setTimeout(r, 400));
-        await playPianoNote(349.23, 0.6);
+        await waitForAudio(500);
+        if (!stillCurrent()) return;
+        await playPianoNote(261.63, 0.7);
+        await waitForAudio(900);
+        if (!stillCurrent()) return;
+        await playPianoNote(261.63, 0.6);
+        await waitForAudio(500);
+        if (!stillCurrent()) return;
+        await playPianoNote(311.13, 0.6);
+        await waitForAudio(500);
+        if (!stillCurrent()) return;
+        await playPianoNote(349.23, 0.7);
+      } else {
+        await playPianoNote(261.63, 0.7);
+        await waitForAudio(400);
+        if (!stillCurrent()) return;
+        await playPianoNote(329.63, 0.7);
+        await waitForAudio(400);
+        if (!stillCurrent()) return;
+        await playPianoNote(392, 0.7);
+        await waitForAudio(800);
+        if (!stillCurrent()) return;
+        await playPianoNote(246.94, 0.7);
+        await waitForAudio(400);
+        if (!stillCurrent()) return;
+        await playPianoNote(293.66, 0.7);
+        await waitForAudio(400);
+        if (!stillCurrent()) return;
+        await playPianoNote(349.23, 0.7);
       }
     } else if (q.type === "pattern-choice" && q.meta) {
       const pattern = q.meta.pattern as number[];
       for (let i = 0; i < pattern.length; i++) {
+        if (!stillCurrent()) return;
         if (pattern[i]) {
           i % 2 === 0 ? void playKick() : void playSnare();
         }
-        await new Promise((r) => setTimeout(r, 400));
+        await waitForAudio(400);
       }
     } else if (q.type === "memory-sequence" && q.meta) {
       const { notes, baseFreq } = q.meta as { notes: number[]; baseFreq: number };
       const freqs = [baseFreq, baseFreq * 1.122, baseFreq * 1.26, baseFreq * 1.335, baseFreq * 1.498, baseFreq * 1.682];
       for (const n of notes) {
-        await playPianoNote(freqs[n]!, 0.4);
-        await new Promise((r) => setTimeout(r, 500));
+        if (!stillCurrent()) return;
+        await playPianoNote(freqs[n]!, 0.5);
+        await waitForAudio(500);
       }
     } else if (q.type === "rhythm-tap" && q.meta) {
       const { bpm } = q.meta as { bpm: number };
       tapStartRef.current = Date.now();
       for (let i = 0; i < 4; i++) {
+        if (!stillCurrent()) return;
         void playClickSound(900, 0.08);
-        await new Promise((r) => setTimeout(r, (60 / bpm) * 1000));
+        await waitForAudio((60 / bpm) * 1000);
       }
     }
 
-    setPlaying(false);
+    if (stillCurrent()) setPlaying(false);
   }, [q]);
 
   const handleChoice = (index: number) => {
@@ -207,7 +239,7 @@ export default function AssessmentRunner({
   if (!q) return null;
 
   return (
-    <div className="min-h-screen flex flex-col pb-24" style={{ background: "var(--bg-deep)" }}>
+    <div className="parchment-page flex min-h-screen flex-col pb-24">
       <div className="px-4 pt-8 pb-4">
         <h1 className="text-2xl font-display font-semibold" style={{ color: "var(--text-primary)" }}>
           {title}
@@ -217,7 +249,7 @@ export default function AssessmentRunner({
         <div className="mt-4 h-1.5 rounded-full overflow-hidden" style={{ background: "var(--bg-surface)" }}>
           <motion.div
             className="h-full rounded-full"
-            style={{ background: "linear-gradient(90deg, var(--accent-teal), var(--accent-amber))" }}
+            style={{ background: "var(--brass)" }}
             animate={{ width: `${progress}%` }}
             transition={{ duration: 0.4 }}
           />
@@ -248,9 +280,9 @@ export default function AssessmentRunner({
                 whileTap={{ scale: 0.97 }}
                 className="w-full py-3 rounded-xl font-medium"
                 style={{
-                  background: "var(--accent-teal-soft)",
-                  color: "var(--accent-teal)",
-                  border: "1px solid rgba(90, 154, 142, 0.3)",
+                  background: "var(--ink)",
+                  color: "var(--paper)",
+                  border: "1px solid var(--border-warm)",
                 }}
               >
                 {playing ? "Playing..." : "▶ Play Audio"}
@@ -270,7 +302,7 @@ export default function AssessmentRunner({
                   onClick={handleRhythmTap}
                   whileTap={{ scale: 0.92 }}
                   className="w-full py-8 rounded-2xl text-2xl font-bold text-white"
-                  style={{ background: "linear-gradient(135deg, var(--accent-teal), var(--accent-amber))" }}
+                  style={{ background: "var(--ink)", color: "var(--paper)" }}
                 >
                   TAP ({rhythmTaps.length}/6)
                 </motion.button>
@@ -404,7 +436,7 @@ export function AssessmentResults({
           whileTap={{ scale: 0.97 }}
           className="w-full py-4 rounded-full text-lg font-semibold text-white"
           style={{
-            background: "linear-gradient(135deg, var(--accent-teal), #4a8578)",
+            background: "var(--ink)",
             boxShadow: "0 4px 24px rgba(90, 154, 142, 0.35)",
           }}
         >

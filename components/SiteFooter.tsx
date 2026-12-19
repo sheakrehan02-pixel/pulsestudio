@@ -10,13 +10,13 @@ export default function SiteFooter({ compact = false }: { compact?: boolean }) {
     >
       <div className="mx-auto flex max-w-5xl flex-col gap-2 text-xs leading-relaxed sm:flex-row sm:items-end sm:justify-between">
         <p>
-          Photographs, manuscript, and instrument samples are credited on the{" "}
-          <Link href="/credits" className="underline decoration-[var(--brass)] underline-offset-2" style={{ color: "var(--paper)" }}>
+          Photographs, manuscript, parchment, and instrument samples are credited on the{" "}
+          <Link href="/credits" className="underline underline-offset-2" style={{ color: "var(--ink)" }}>
             credits page
           </Link>
           . Piano samples: University of Iowa Steinway B, recorded by Lawrence Fritts.
         </p>
-        <p className="shrink-0">Music Lab · practice room, not a product launch</p>
+        <p className="shrink-0">Music Lab · a paper practice book</p>
       </div>
     </footer>
   );

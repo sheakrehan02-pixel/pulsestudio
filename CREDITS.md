@@ -26,6 +26,10 @@ Music Lab uses photographs, a public-domain manuscript, museum object photos, an
 
 Piano and percussion files were converted to mono MP3 and faded for web playback. Nearby piano notes are pitch-shifted from the nearest recorded key.
 
+## Textures
+
+- Membeth, medieval parchment surface. CC0. [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Pergament.1.jpg)
+
 ## Motion
 
 The looping piano and metronome shots were modeled and rendered in Blender for this project. They are original 3D scenes, not scans of the photographed instruments.

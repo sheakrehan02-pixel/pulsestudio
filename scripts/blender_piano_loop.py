@@ -1,12 +1,14 @@
-"""A more readable grand-piano loop for the Music Lab landing page."""
+"""Detailed close-up piano keys for Music Lab."""
 
 import math
 import os
 
 import bpy
 
-OUT_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), "public", "motion")
+ROOT = os.path.dirname(os.path.dirname(__file__))
+OUT_DIR = os.path.join(ROOT, "public", "motion")
 FRAMES_DIR = os.path.join(OUT_DIR, "piano-frames")
+STILL_PATH = os.path.join(OUT_DIR, "piano-keys-still.png")
 os.makedirs(FRAMES_DIR, exist_ok=True)
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -14,21 +16,22 @@ scene = bpy.context.scene
 scene.frame_start = 1
 scene.frame_end = 72
 scene.render.fps = 24
-scene.render.resolution_x = 1280
-scene.render.resolution_y = 720
+scene.render.resolution_x = 1400
+scene.render.resolution_y = 800
 scene.render.image_settings.file_format = "PNG"
 scene.render.filepath = os.path.join(FRAMES_DIR, "frame_")
 scene.render.engine = "BLENDER_EEVEE"
+scene.render.film_transparent = False
 
 world = bpy.data.worlds.new("StudioWorld")
 scene.world = world
 world.use_nodes = True
 bg = world.node_tree.nodes["Background"]
-bg.inputs[0].default_value = (0.02, 0.016, 0.012, 1.0)
-bg.inputs[1].default_value = 0.35
+bg.inputs[0].default_value = (0.18, 0.12, 0.07, 1.0)
+bg.inputs[1].default_value = 0.55
 
 
-def make_mat(name, color, roughness=0.4, metallic=0.0):
+def make_mat(name, color, roughness=0.35, metallic=0.0):
     mat = bpy.data.materials.new(name)
     mat.use_nodes = True
     bsdf = mat.node_tree.nodes["Principled BSDF"]
@@ -39,111 +42,78 @@ def make_mat(name, color, roughness=0.4, metallic=0.0):
     return mat
 
 
-lacquer = make_mat("Lacquer", (0.035, 0.028, 0.024), roughness=0.12)
-wood = make_mat("Wood", (0.16, 0.08, 0.04), roughness=0.34)
-ivory = make_mat("Ivory", (0.9, 0.86, 0.76), roughness=0.22)
-ebony = make_mat("Ebony", (0.02, 0.018, 0.016), roughness=0.18)
-brass = make_mat("Brass", (0.55, 0.4, 0.16), roughness=0.25, metallic=0.9)
-floor_mat = make_mat("Floor", (0.06, 0.04, 0.03), roughness=0.48)
-felt = make_mat("Felt", (0.18, 0.05, 0.04), roughness=0.7)
+ivory = make_mat("Ivory", (0.86, 0.8, 0.68), 0.28)
+ivory_side = make_mat("IvorySide", (0.72, 0.64, 0.5), 0.4)
+ebony = make_mat("Ebony", (0.015, 0.012, 0.01), 0.22)
+wood = make_mat("Wood", (0.16, 0.08, 0.04), 0.32)
+felt = make_mat("Felt", (0.28, 0.06, 0.05), 0.75)
+brass = make_mat("Brass", (0.55, 0.4, 0.16), 0.28, 0.85)
 
 
-def add_cube(name, loc, scale, mat, rot=(0, 0, 0)):
-    bpy.ops.mesh.primitive_cube_add(location=loc, rotation=rot)
+def add_cube(name, loc, scale, mat):
+    bpy.ops.mesh.primitive_cube_add(location=loc)
     obj = bpy.context.active_object
     obj.name = name
     obj.scale = scale
     obj.data.materials.append(mat)
+    bpy.ops.object.modifier_add(type="BEVEL")
+    obj.modifiers["Bevel"].width = 0.012
+    obj.modifiers["Bevel"].segments = 3
     return obj
 
 
-def add_cyl(name, loc, radius, depth, mat, rot=(0, 0, 0)):
-    bpy.ops.mesh.primitive_cylinder_add(location=loc, rotation=rot, radius=radius, depth=depth)
-    obj = bpy.context.active_object
-    obj.name = name
-    obj.data.materials.append(mat)
-    return obj
-
-
-add_cube("Floor", (0, 0, -0.03), (7, 5, 0.03), floor_mat)
-
-# Keyboard case and cheeks
-add_cube("KeyCase", (-0.15, -0.85, 0.62), (1.22, 0.28, 0.08), lacquer)
-add_cube("CheekL", (-1.32, -0.55, 0.7), (0.08, 0.55, 0.16), lacquer)
-add_cube("CheekR", (1.02, -0.55, 0.7), (0.08, 0.55, 0.16), lacquer)
-
-# Main body and wing
-add_cube("Body", (0.05, 0.15, 0.7), (1.28, 0.85, 0.16), lacquer)
-add_cube("Wing", (0.55, 0.85, 0.7), (0.78, 0.7, 0.16), lacquer, rot=(0, 0, math.radians(18)))
-add_cyl("Tail", (0.95, 1.35, 0.7), 0.62, 0.32, lacquer)
-
-# Soundboard hint
-add_cube("Soundboard", (0.2, 0.35, 0.87), (1.05, 0.7, 0.01), wood)
-
-# Open lid, hinged near the spine
-lid = add_cube("Lid", (0.35, 0.95, 1.28), (1.15, 0.03, 0.78), lacquer)
-lid.rotation_euler[0] = math.radians(-62)
-
-# Prop stick
-stick = add_cube("Stick", (1.05, 0.55, 1.12), (0.015, 0.015, 0.38), wood)
-stick.rotation_euler[0] = math.radians(18)
-
-# Legs
-for i, (x, y) in enumerate(((-1.15, -0.7), (0.95, -0.7), (0.85, 1.35))):
-    add_cyl(f"Leg{i}", (x, y, 0.32), 0.045, 0.64, lacquer)
-    add_cyl(f"Caster{i}", (x, y, 0.03), 0.05, 0.04, brass)
-
-# Pedal lyre
-add_cube("Lyre", (-0.15, -0.55, 0.28), (0.16, 0.04, 0.28), lacquer)
-for i, x in enumerate((-0.24, -0.15, -0.06)):
-    add_cube(f"Pedal{i}", (x, -0.62, 0.08), (0.03, 0.09, 0.012), brass)
-
-# Fallboard
-add_cube("Fallboard", (-0.15, -0.58, 0.78), (1.18, 0.04, 0.08), lacquer)
+# Case and fallboard
+add_cube("Bed", (0, 0.15, -0.08), (1.05, 0.72, 0.06), wood)
+add_cube("Fallboard", (0, 0.62, 0.16), (1.05, 0.08, 0.18), wood)
+add_cube("CheekL", (-1.02, 0.05, 0.08), (0.06, 0.62, 0.16), wood)
+add_cube("CheekR", (1.02, 0.05, 0.08), (0.06, 0.62, 0.16), wood)
+add_cube("Felt", (0, 0.48, 0.05), (0.94, 0.04, 0.02), felt)
 
 white_keys = []
-start_x = -1.18
-white_w = 0.148
-for i in range(15):
+white_count = 8
+white_w = 0.22
+start_x = -((white_count - 1) * white_w) / 2
+for i in range(white_count):
     x = start_x + i * white_w
-    key = add_cube(f"White{i}", (x, -0.92, 0.7), (0.068, 0.22, 0.022), ivory)
+    key = add_cube(f"White{i}", (x, -0.02, 0.04), (0.102, 0.52, 0.035), ivory)
     white_keys.append(key)
 
-black_pattern = [0, 1, 3, 4, 5, 7, 8, 10, 11, 12]
-for i, w_index in enumerate(black_pattern):
+# One octave, C to C: black keys after C, D, F, G, A
+black_after = [0, 1, 3, 4, 5]
+for i, w_index in enumerate(black_after):
+    if w_index >= white_count - 1:
+        continue
     x = start_x + w_index * white_w + white_w * 0.5
-    add_cube(f"Black{i}", (x, -0.84, 0.735), (0.038, 0.13, 0.028), ebony)
+    add_cube(f"Black{i}", (x, 0.16, 0.09), (0.052, 0.32, 0.045), ebony)
 
-# Bench
-add_cube("BenchSeat", (-0.15, -1.7, 0.42), (0.55, 0.22, 0.04), wood)
-add_cube("BenchLegL", (-0.55, -1.7, 0.2), (0.04, 0.18, 0.2), lacquer)
-add_cube("BenchLegR", (0.25, -1.7, 0.2), (0.04, 0.18, 0.2), lacquer)
-
-phrase = [0, 2, 4, 7, 9, 7, 4, 2, 0, 4, 5, 7]
+# Press a short phrase
+phrase = [0, 2, 4, 7, 4, 2, 0, 4, 5, 7, 5, 4]
 for step, key_index in enumerate(phrase):
     key = white_keys[key_index]
     frame_down = 4 + step * 5
-    rest_z = 0.7
+    rest_z = 0.04
     key.location.z = rest_z
     key.keyframe_insert(data_path="location", frame=max(1, frame_down - 1))
-    key.location.z = rest_z - 0.02
+    key.rotation_euler[0] = 0
+    key.keyframe_insert(data_path="rotation_euler", frame=max(1, frame_down - 1))
+    key.location.z = rest_z - 0.018
+    key.rotation_euler[0] = math.radians(3.2)
     key.keyframe_insert(data_path="location", frame=frame_down)
+    key.keyframe_insert(data_path="rotation_euler", frame=frame_down)
     key.location.z = rest_z
+    key.rotation_euler[0] = 0
     key.keyframe_insert(data_path="location", frame=frame_down + 3)
+    key.keyframe_insert(data_path="rotation_euler", frame=frame_down + 3)
 
 cam_data = bpy.data.cameras.new("Camera")
 cam = bpy.data.objects.new("Camera", cam_data)
 scene.collection.objects.link(cam)
 scene.camera = cam
-cam.location = (3.15, -3.55, 2.05)
-cam.rotation_euler = (math.radians(68), 0, math.radians(40))
-cam_data.lens = 42
-cam.keyframe_insert(data_path="location", frame=1)
-cam.location = (2.85, -3.25, 1.92)
-cam.keyframe_insert(data_path="location", frame=72)
+cam.location = (0.0, -2.15, 1.35)
+cam.rotation_euler = (math.radians(62), 0, 0)
+cam_data.lens = 40
 
-
-def add_light(name, loc, energy, color, size=1.8):
+def add_light(name, loc, energy, color, size=1.6):
     light_data = bpy.data.lights.new(name, type="AREA")
     light_data.energy = energy
     light_data.color = color
@@ -153,13 +123,19 @@ def add_light(name, loc, energy, color, size=1.8):
     light.location = loc
     return light
 
+key = add_light("KeyLight", (1.4, -1.2, 2.2), 650, (1.0, 0.9, 0.75), 2.0)
+fill = add_light("FillLight", (-1.8, -0.8, 1.6), 180, (0.85, 0.8, 0.72), 2.2)
+rim = add_light("RimLight", (0.0, 1.6, 1.8), 220, (1.0, 0.78, 0.5), 1.6)
+key.rotation_euler = (math.radians(50), 0, math.radians(25))
+fill.rotation_euler = (math.radians(58), 0, math.radians(-30))
+rim.rotation_euler = (math.radians(40), 0, math.radians(180))
 
-key = add_light("KeyLight", (2.4, -2.0, 3.4), 700, (1.0, 0.88, 0.72), 2.4)
-fill = add_light("FillLight", (-2.6, -1.4, 2.3), 180, (0.72, 0.78, 0.9), 2.8)
-rim = add_light("RimLight", (0.1, 2.8, 2.8), 280, (1.0, 0.74, 0.48), 2.0)
-key.rotation_euler = (math.radians(52), 0, math.radians(32))
-fill.rotation_euler = (math.radians(62), 0, math.radians(-38))
-rim.rotation_euler = (math.radians(42), 0, math.radians(180))
+# Still frame for the clickable keyboard
+scene.frame_set(1)
+scene.render.filepath = STILL_PATH
+bpy.ops.render.render(write_still=True)
 
+# Animation
+scene.render.filepath = os.path.join(FRAMES_DIR, "frame_")
 bpy.ops.render.render(animation=True)
-print("Rendered piano frames to", FRAMES_DIR)
+print("Rendered detailed piano keys")

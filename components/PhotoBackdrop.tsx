@@ -6,23 +6,30 @@ interface PhotoBackdropProps {
   dim?: number;
 }
 
-export default function PhotoBackdrop({ src, alt = "", dim = 0.62 }: PhotoBackdropProps) {
+export default function PhotoBackdrop({ src, alt = "", dim = 0.42 }: PhotoBackdropProps) {
+  const paper = Math.min(0.88, 0.58 + dim * 0.35);
   return (
     <div className="absolute inset-0 overflow-hidden pointer-events-none" aria-hidden={!alt}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src={src}
         alt={alt}
-        className="absolute inset-0 h-full w-full object-cover"
-        style={{ filter: "saturate(0.86) contrast(1.05)" }}
+        className="photo-wash absolute inset-0 h-full w-full object-cover"
       />
       <div
         className="absolute inset-0"
         style={{
-          background: `linear-gradient(180deg, rgba(18,12,9,${dim * 0.72}) 0%, rgba(18,12,9,${dim}) 55%, rgba(18,12,9,${Math.min(0.92, dim + 0.18)}) 100%)`,
+          background: `linear-gradient(180deg, rgba(243, 230, 200, ${paper}) 0%, rgba(226, 204, 164, ${Math.min(0.92, paper + 0.06)}) 100%)`,
         }}
       />
-      <div className="paper-grain absolute inset-0 opacity-[0.18]" />
+      <div
+        className="absolute inset-0 opacity-35"
+        style={{
+          backgroundImage: 'url("/textures/parchment.jpg")',
+          backgroundSize: "380px 380px",
+          mixBlendMode: "multiply",
+        }}
+      />
     </div>
   );
 }

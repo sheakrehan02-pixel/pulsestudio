@@ -23,12 +23,12 @@ export default function AssessmentPage() {
 
   if (phase === "intro") {
     return (
-      <div className="min-h-screen relative overflow-hidden flex items-center justify-center p-6 pb-24">
-        <PhotoBackdrop src={PHOTOS.mozartLange} dim={0.74} />
+      <div className="parchment-page relative flex min-h-screen items-center justify-center overflow-hidden p-6 pb-24">
+        <PhotoBackdrop src={PHOTOS.mozartLange} dim={0.3} />
         <motion.div
           initial={{ opacity: 0, y: 24 }}
           animate={{ opacity: 1, y: 0 }}
-          className="relative z-10 max-w-lg text-center space-y-6"
+          className="parchment-card relative z-10 max-w-lg space-y-6 p-8 text-center"
         >
           <div className="text-sm uppercase tracking-[0.2em]" style={{ color: "var(--text-muted)" }}>
             Skill Assessment
@@ -47,8 +47,8 @@ export default function AssessmentPage() {
               whileTap={{ scale: 0.97 }}
               className="px-10 py-4 text-lg font-semibold"
               style={{
-                background: "var(--paper)",
-                color: "var(--ink)",
+                background: "var(--ink)",
+                color: "var(--paper)",
               }}
             >
               Start Pretest

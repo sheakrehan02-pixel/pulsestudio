@@ -153,7 +153,7 @@ export default function TempoLab({ lab }: TempoLabProps) {
               whileHover={{ scale: 1.05 }}
               whileTap={{ scale: 0.95 }}
               className="mt-6 px-6 py-3 rounded-xl text-white font-semibold"
-              style={{ background: "linear-gradient(135deg, var(--accent-teal), #4a8578)" }}
+              style={{ background: "var(--ink)" }}
             >
               {isPlaying ? "Listening..." : "New Round"}
             </motion.button>

@@ -244,7 +244,7 @@ export default function GrooveLab({ lab }: GrooveLabProps) {
                 whileHover={{ scale: 1.03 }}
                 whileTap={{ scale: 0.97 }}
                 className="w-full py-3 rounded-xl text-white font-semibold"
-                style={{ background: "linear-gradient(135deg, var(--accent-teal), #4a8578)" }}
+                style={{ background: "var(--ink)" }}
               >
                 {isPlaying ? "⏹ Stop" : "▶ Play Groove"}
               </motion.button>

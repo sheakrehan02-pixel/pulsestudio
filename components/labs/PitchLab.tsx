@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { playPianoNote } from "@/lib/audio";
+import ClickablePiano from "@/components/ClickablePiano";
 import { useLabActivity } from "@/components/LabSessionContext";
 import type { Lab } from "@/lib/labs";
 
@@ -101,9 +102,6 @@ export default function PitchLab({ lab }: PitchLabProps) {
     return () => window.removeEventListener("keydown", onKey);
   }, [handleKeyPress]);
 
-  const whiteKeys = PIANO_KEYS.filter((k) => !k.isSharp);
-  const blackKeys = PIANO_KEYS.filter((k) => k.isSharp);
-
   return (
     <div
       className="min-h-screen flex flex-col items-center justify-center p-4 pb-24 transition-colors duration-300"
@@ -115,7 +113,7 @@ export default function PitchLab({ lab }: PitchLabProps) {
         <motion.div
           initial={{ opacity: 0, y: -10 }}
           animate={{ opacity: 1, y: 0 }}
-          className="text-center"
+          className="parchment-card p-5 text-center"
         >
           <h1 className="text-3xl font-display font-semibold" style={{ color: "var(--text-primary)" }}>
             {lab.name}
@@ -202,76 +200,8 @@ export default function PitchLab({ lab }: PitchLabProps) {
           </motion.div>
         )}
 
-        {/* Piano - fixed dimensions for equal keys */}
-        <div className="flex justify-center overflow-x-auto">
-          <div
-            className="relative"
-            style={{
-              width: whiteKeys.length * WHITE_KEY_WIDTH,
-              height: WHITE_KEY_HEIGHT,
-            }}
-          >
-            {/* White keys - all equal width */}
-            <div className="flex border border-gray-300 rounded-b-lg overflow-hidden">
-              {whiteKeys.map((key) => {
-                const isActive = activeKeys.has(key.note);
-                const isLast = lastPlayed === key.note;
-                const isTarget = mode === "find" && targetNote?.note === key.note && found === null;
-                return (
-                  <motion.button
-                    key={key.note}
-                    onClick={() => handleKeyPress(key.note, key.frequency)}
-                    whileHover={{ y: -2 }}
-                    whileTap={{ scale: 0.98 }}
-                    animate={{
-                      backgroundColor: isActive || isLast
-                        ? "rgba(192, 132, 252, 0.5)"
-                        : isTarget
-                          ? "rgba(251, 113, 133, 0.2)"
-                          : "rgb(250, 250, 250)",
-                    }}
-                    className="flex flex-col justify-end items-center pb-2 border-r border-gray-300 last:border-r-0 touch-manipulation"
-                    style={{
-                      width: WHITE_KEY_WIDTH,
-                      height: WHITE_KEY_HEIGHT,
-                    }}
-                  >
-                    <span className="text-xs font-semibold text-gray-600">{key.note}</span>
-                  </motion.button>
-                );
-              })}
-            </div>
-
-            {/* Black keys - positioned between white keys */}
-            {blackKeys.map((key) => {
-              const keyIdx = PIANO_KEYS.findIndex((k) => k.note === key.note);
-              let whiteCount = 0;
-              for (let i = 0; i < keyIdx; i++) {
-                if (!PIANO_KEYS[i]!.isSharp) whiteCount++;
-              }
-              // Center black key in the gap between white keys
-              const left = whiteCount * WHITE_KEY_WIDTH - BLACK_KEY_WIDTH / 2;
-              const isActive = activeKeys.has(key.note);
-              return (
-                <motion.button
-                  key={key.note}
-                  onClick={() => handleKeyPress(key.note, key.frequency)}
-                  whileHover={{ y: -1 }}
-                  whileTap={{ scale: 0.98 }}
-                  animate={{ backgroundColor: isActive ? "rgba(180, 80, 180, 0.9)" : "rgb(30, 30, 30)" }}
-                  className="absolute z-10 flex flex-col justify-end items-center pb-1 rounded-b-md touch-manipulation"
-                  style={{
-                    left,
-                    top: 0,
-                    width: BLACK_KEY_WIDTH,
-                    height: BLACK_KEY_HEIGHT,
-                  }}
-                >
-                  <span className="text-[10px] font-medium text-white/90">{key.note}</span>
-                </motion.button>
-              );
-            })}
-          </div>
+        <div className="parchment-card p-3">
+          <ClickablePiano onNote={handleKeyPress} />
         </div>
 
         <p className="text-center text-xs" style={{ color: "var(--text-muted)" }}>A S D F G H J K L · White keys</p>

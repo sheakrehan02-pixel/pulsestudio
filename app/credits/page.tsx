@@ -89,7 +89,7 @@ const SOUND_CREDITS = [
 
 export default function CreditsPage() {
   return (
-    <div className="min-h-screen px-5 pb-28 pt-10" style={{ background: "var(--bg-deep)" }}>
+    <div className="parchment-page min-h-screen px-5 pb-28 pt-10">
       <div className="mx-auto max-w-3xl">
         <p className="text-[11px] uppercase tracking-[0.24em]" style={{ color: "var(--brass)" }}>
           Sources
@@ -123,6 +123,15 @@ export default function CreditsPage() {
             </li>
           ))}
         </ul>
+
+        <h2 className="mt-10 font-display text-3xl">Textures</h2>
+        <p className="mt-3 text-sm leading-relaxed" style={{ color: "var(--text-secondary)" }}>
+          Membeth, medieval parchment surface. CC0, via{" "}
+          <a href="https://commons.wikimedia.org/wiki/File:Pergament.1.jpg" className="underline underline-offset-2">
+            Wikimedia Commons
+          </a>
+          .
+        </p>
 
         <h2 className="mt-10 font-display text-3xl">Motion</h2>
         <p className="mt-3 text-sm leading-relaxed" style={{ color: "var(--text-secondary)" }}>

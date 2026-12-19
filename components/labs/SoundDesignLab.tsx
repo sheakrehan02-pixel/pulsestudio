@@ -242,7 +242,7 @@ export default function SoundDesignLab({ lab }: SoundDesignLabProps) {
             whileHover={{ scale: 1.02 }}
             whileTap={{ scale: 0.98 }}
             className="w-full py-4 rounded-xl text-white font-bold text-lg"
-            style={{ background: "linear-gradient(135deg, var(--accent-teal), #4a8578)" }}
+            style={{ background: "var(--ink)" }}
           >
             {isPlaying ? "🔊 Playing..." : "▶ Play Sound"}
           </motion.button>

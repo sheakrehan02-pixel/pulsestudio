@@ -163,7 +163,7 @@ export default function StudioPage() {
               }}
               className="mt-12 px-12 py-4 rounded-full text-lg font-semibold text-white studio-enter-btn"
               style={{
-                background: "linear-gradient(135deg, var(--accent-teal), #4a8578)",
+                background: "linear-gradient(135deg, var(--accent-teal), #3a2716)",
                 boxShadow: "0 8px 40px rgba(90, 154, 142, 0.45)",
               }}
             >
@@ -254,7 +254,7 @@ export default function StudioPage() {
               onClick={() => { void playClickSound(); setPhase("launch"); }}
               whileHover={{ scale: 1.02 }}
               className="w-full py-4 rounded-full font-semibold text-white"
-              style={{ background: "linear-gradient(135deg, var(--accent-teal), #4a8578)" }}
+              style={{ background: "linear-gradient(135deg, var(--accent-teal), #3a2716)" }}
             >
               I&apos;m Ready
             </motion.button>

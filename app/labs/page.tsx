@@ -42,8 +42,8 @@ export default function LabsPage() {
     : [];
 
   return (
-    <div className="relative min-h-screen">
-      <PhotoBackdrop src={PHOTOS.pianoHandsScore} dim={0.78} />
+    <div className="parchment-page relative min-h-screen">
+      <PhotoBackdrop src={PHOTOS.pianoHandsScore} dim={0.32} />
 
       <div className="relative z-10 px-4 pb-28 pt-8 md:px-8">
         <div className="mx-auto max-w-6xl">
@@ -111,7 +111,7 @@ export default function LabsPage() {
                     <button
                       key={labId}
                       onClick={() => handleLabClick(labId)}
-                      className="paper-card overflow-hidden text-left"
+                      className="parchment-card overflow-hidden text-left"
                     >
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img src={LAB_PHOTOS[labId]} alt="" className="h-28 w-full object-cover" />
@@ -131,7 +131,7 @@ export default function LabsPage() {
               <button
                 key={lab.id}
                 onClick={() => handleLabClick(lab.id)}
-                className={`paper-card overflow-hidden text-left ${index === 0 ? "md:col-span-2 lg:col-span-1" : ""}`}
+                className={`parchment-card overflow-hidden text-left ${index === 0 ? "md:col-span-2 lg:col-span-1" : ""}`}
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img

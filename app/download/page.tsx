@@ -84,7 +84,7 @@ export default function DownloadPage() {
               className="w-full py-4 text-white font-semibold rounded-xl"
               style={{
                 background:
-                  "linear-gradient(135deg, var(--accent-teal), #4a8578)",
+                  "var(--ink)",
               }}
             >
               Open Music Lab →

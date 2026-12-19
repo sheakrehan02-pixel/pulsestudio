@@ -334,7 +334,7 @@ export default function PatternLab({ lab }: PatternLabProps) {
               whileHover={{ scale: 1.05 }}
               whileTap={{ scale: 0.95 }}
               className="px-8 py-3 rounded-xl text-white font-bold"
-              style={{ background: "linear-gradient(135deg, var(--accent-teal), #4a8578)" }}
+              style={{ background: "var(--ink)" }}
             >
               Check Pattern
             </motion.button>

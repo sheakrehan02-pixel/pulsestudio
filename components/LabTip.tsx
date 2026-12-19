@@ -16,7 +16,7 @@ export default function LabTip({ title, tips, defaultOpen = false }: LabTipProps
     <div
       className="rounded-xl overflow-hidden"
       style={{
-        background: "rgba(22,17,14,0.82)",
+        background: "rgba(243, 230, 200, 0.92)",
         border: "1px solid var(--border-warm)",
       }}
     >

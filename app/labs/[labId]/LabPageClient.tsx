@@ -159,15 +159,15 @@ export default function LabPageClient({ labId }: { labId: string }) {
 
   return (
     <LabSessionProvider labId={labId as LabId}>
-      <div className="relative min-h-screen">
-        <PhotoBackdrop src={photo} dim={0.8} />
+      <div className="parchment-page relative min-h-screen">
+        <PhotoBackdrop src={photo} dim={0.28} />
         <button
           onClick={() => router.push("/labs")}
           className="absolute left-4 top-4 z-50 border px-4 py-2 text-sm"
           style={{
-            background: "rgba(22,17,14,0.72)",
+            background: "rgba(243, 230, 200, 0.88)",
             borderColor: "var(--border-subtle)",
-            color: "var(--text-secondary)",
+            color: "var(--ink)",
           }}
         >
           Back to labs
