@@ -33,7 +33,7 @@ export default function AssessmentPage() {
           <div className="text-sm uppercase tracking-[0.2em]" style={{ color: "var(--text-muted)" }}>
             Skill Assessment
           </div>
-          <h1 className="text-4xl md:text-5xl font-display font-semibold" style={{ color: "var(--text-primary)" }}>
+          <h1 className="sheet-title text-4xl md:text-5xl font-display font-semibold" style={{ color: "var(--text-primary)" }}>
             Discover Your Musical Profile
           </h1>
           <p className="text-lg leading-relaxed" style={{ color: "var(--text-secondary)" }}>

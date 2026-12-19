@@ -1,4 +1,4 @@
-const CACHE_NAME = "music-lab-parchment-v2";
+const CACHE_NAME = "music-lab-audio-v3";
 
 self.addEventListener("install", (event) => {
   self.skipWaiting();

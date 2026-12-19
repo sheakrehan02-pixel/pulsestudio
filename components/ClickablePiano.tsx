@@ -37,44 +37,50 @@ export default function ClickablePiano({
   };
 
   return (
-    <div className="relative mx-auto w-full max-w-xl select-none">
+    <div className="paper-cut relative mx-auto w-full max-w-xl select-none px-3 pb-4 pt-6">
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src="/motion/piano-keys-still.png"
-        alt="Blender-rendered piano keyboard"
-        className="block w-full"
-        onError={(event) => {
-          event.currentTarget.style.display = "none";
-        }}
-      />
-      <div className="absolute inset-x-[11%] bottom-[14%] top-[42%] flex">
-        {WHITE_KEYS.map((key) => (
+      <img src="/textures/tape-strip.png" alt="" className="tape tape-tl" />
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src="/textures/tape-strip.png" alt="" className="tape tape-tr" />
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src="/textures/tape-strip.png" alt="" className="tape tape-bl" />
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src="/textures/tape-strip.png" alt="" className="tape tape-br" />
+
+      <div className="relative mx-auto flex h-52 w-full max-w-lg items-end justify-center gap-[3px] px-2">
+        {WHITE_KEYS.map((key, index) => (
           <button
             key={key.note}
             aria-label={`Play ${key.note}`}
             onClick={() => press(key.note, key.freq)}
-            className="relative h-full flex-1"
+            className="paper-key paper-key-white relative h-full flex-1"
             style={{
-              background: active === key.note ? "rgba(122, 84, 36, 0.18)" : "transparent",
+              transform: active === key.note ? "translateY(6px) rotate(-0.4deg)" : `rotate(${index % 2 === 0 ? -0.4 : 0.5}deg)`,
+              backgroundImage: 'url("/textures/key-ivory.jpg")',
             }}
-          />
+          >
+            <span className="absolute bottom-2 left-0 right-0 text-center text-[10px] font-semibold" style={{ color: "#5c432c" }}>
+              {key.note}
+            </span>
+          </button>
         ))}
+        {BLACK_KEYS.map((key) => {
+          const left = ((key.afterWhite + 0.72) / WHITE_KEYS.length) * 100 - 3.2;
+          return (
+            <button
+              key={key.note}
+              aria-label={`Play ${key.note}`}
+              onClick={() => press(key.note, key.freq)}
+              className="paper-key paper-key-black absolute top-0 h-[52%] w-[6.4%]"
+              style={{
+                left: `${left}%`,
+                transform: active === key.note ? "translateY(5px)" : "rotate(0.6deg)",
+                backgroundImage: 'url("/textures/key-ebony.jpg")',
+              }}
+            />
+          );
+        })}
       </div>
-      {BLACK_KEYS.map((key) => {
-        const left = 11 + ((key.afterWhite + 0.68) / WHITE_KEYS.length) * 78;
-        return (
-          <button
-            key={key.note}
-            aria-label={`Play ${key.note}`}
-            onClick={() => press(key.note, key.freq)}
-            className="absolute top-[42%] h-[28%] w-[6.2%]"
-            style={{
-              left: `${left}%`,
-              background: active === key.note ? "rgba(58, 39, 22, 0.28)" : "transparent",
-            }}
-          />
-        );
-      })}
     </div>
   );
 }

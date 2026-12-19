@@ -1,91 +1,71 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { useLabActivity } from "@/components/LabSessionContext";
+import { playFluteNote, playMarimbaNote, playPianoNote, playViolinNote, stopAllAudio } from "@/lib/audio";
 import type { Lab } from "@/lib/labs";
 
 interface SoundDesignLabProps {
   lab: Lab;
 }
 
-type WaveType = "sine" | "square" | "sawtooth" | "triangle";
+type WaveType = "flute" | "violin" | "piano" | "marimba";
 
 const PRESETS: { name: string; freq: number; wave: WaveType; desc: string }[] = [
-  { name: "Warm Pad", freq: 220, wave: "sine", desc: "Smooth & cozy" },
-  { name: "Laser Zap", freq: 880, wave: "sawtooth", desc: "Bright & edgy" },
-  { name: "Sub Boom", freq: 55, wave: "sine", desc: "Deep bass" },
-  { name: "Bell Tone", freq: 1047, wave: "triangle", desc: "Crystalline" },
-  { name: "8-Bit", freq: 440, wave: "square", desc: "Retro game" },
+  { name: "Flute line", freq: 440, wave: "flute", desc: "Round and breathy" },
+  { name: "Violin stroke", freq: 440, wave: "violin", desc: "Bowed and bright" },
+  { name: "Piano tone", freq: 262, wave: "piano", desc: "Struck string" },
+  { name: "Marimba bar", freq: 330, wave: "marimba", desc: "Wooden mallet" },
+  { name: "Low piano", freq: 131, wave: "piano", desc: "Deep bass" },
 ];
 
 export default function SoundDesignLab({ lab }: SoundDesignLabProps) {
   const recordActivity = useLabActivity();
   const [frequency, setFrequency] = useState(440);
-  const [waveType, setWaveType] = useState<WaveType>("sine");
+  const [waveType, setWaveType] = useState<WaveType>("flute");
   const [detune, setDetune] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
   const [phase, setPhase] = useState(0);
-  const oscRef = useRef<OscillatorNode[]>([]);
-  const ctxRef = useRef<AudioContext | null>(null);
 
   useEffect(() => {
     return () => {
-      oscRef.current.forEach((o) => o.stop());
+      stopAllAudio();
     };
   }, []);
 
-  const initCtx = async () => {
-    if (!ctxRef.current) {
-      ctxRef.current = new (window.AudioContext || (window as any).webkitAudioContext)();
-      if (ctxRef.current.state === "suspended") await ctxRef.current.resume();
-    }
-    return ctxRef.current;
-  };
-
   const playSound = async () => {
-    const ctx = await initCtx();
-    oscRef.current.forEach((o) => o.stop());
-    oscRef.current = [];
-
-    const gain = ctx.createGain();
-    gain.connect(ctx.destination);
-    gain.gain.setValueAtTime(0.15, ctx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.6);
-
-    [0, detune].forEach((dt) => {
-      const osc = ctx.createOscillator();
-      osc.connect(gain);
-      osc.frequency.value = frequency;
-      osc.detune.value = dt;
-      osc.type = waveType;
-      osc.start(ctx.currentTime);
-      osc.stop(ctx.currentTime + 0.6);
-      oscRef.current.push(osc);
-    });
+    const freq = frequency * Math.pow(2, detune / 1200);
+    if (waveType === "flute") await playFluteNote(freq, 0.8);
+    else if (waveType === "violin") await playViolinNote(freq, 0.9);
+    else if (waveType === "marimba") await playMarimbaNote(freq, 0.6);
+    else await playPianoNote(freq, 0.8);
   };
 
   const togglePlay = async () => {
     recordActivity?.(1);
     if (isPlaying) {
-      oscRef.current.forEach((o) => o.stop());
-      oscRef.current = [];
+      stopAllAudio();
       setIsPlaying(false);
     } else {
       await playSound();
       setIsPlaying(true);
       setTimeout(() => {
         setIsPlaying(false);
-      }, 550);
+      }, 700);
     }
   };
 
   const loadPreset = (p: typeof PRESETS[0]) => {
     setFrequency(p.freq);
     setWaveType(p.wave);
-    void playSound();
+    const freq = p.freq;
+    if (p.wave === "flute") void playFluteNote(freq, 0.8);
+    else if (p.wave === "violin") void playViolinNote(freq, 0.9);
+    else if (p.wave === "marimba") void playMarimbaNote(freq, 0.6);
+    else void playPianoNote(freq, 0.8);
     setIsPlaying(true);
-    setTimeout(() => setIsPlaying(false), 550);
+    setTimeout(() => setIsPlaying(false), 700);
   };
 
   useEffect(() => {
@@ -99,17 +79,17 @@ export default function SoundDesignLab({ lab }: SoundDesignLabProps) {
     let y = 50;
     const t = (i / 120) * Math.PI * 4 + phase;
     switch (waveType) {
-      case "sine":
-        y = 50 + Math.sin(t) * 35;
+      case "flute":
+        y = 50 + Math.sin(t) * 28;
         break;
-      case "square":
-        y = 50 + (Math.sin(t) > 0 ? 35 : -35);
+      case "violin":
+        y = 50 + Math.sin(t) * 22 + Math.sin(t * 2) * 10;
         break;
-      case "sawtooth":
-        y = 50 + ((t % (Math.PI * 2)) / (Math.PI * 2) - 0.5) * 70;
+      case "marimba":
+        y = 50 + Math.sin(t) * 18 * Math.exp(-((i % 30) / 30));
         break;
-      case "triangle":
-        y = 50 + (Math.abs(((t % (Math.PI * 2)) / Math.PI) - 1) - 0.5) * 70;
+      default:
+        y = 50 + Math.sin(t) * 32;
         break;
     }
     return { x, y };
@@ -117,16 +97,16 @@ export default function SoundDesignLab({ lab }: SoundDesignLabProps) {
 
   return (
     <div className="min-h-screen flex flex-col items-center justify-center p-4 pb-24">
-      <div className="max-w-md w-full space-y-6">
+      <div className="parchment-card max-w-md w-full space-y-6 p-6">
         <motion.div
           initial={{ opacity: 0, y: -10 }}
           animate={{ opacity: 1, y: 0 }}
           className="text-center"
         >
-          <h1 className="text-3xl font-display font-semibold" style={{ color: "var(--text-primary)" }}>
+          <h1 className="sheet-title text-3xl font-display font-semibold" style={{ color: "var(--text-primary)" }}>
             {lab.name}
           </h1>
-          <p className="text-sm mt-1" style={{ color: "var(--text-muted)" }}>Shape sound from scratch</p>
+          <p className="text-sm mt-1" style={{ color: "var(--text-muted)" }}>Recorded flute, violin, piano, and marimba</p>
         </motion.div>
 
         {/* Presets */}
@@ -216,9 +196,9 @@ export default function SoundDesignLab({ lab }: SoundDesignLabProps) {
           </div>
 
           <div>
-            <div className="text-sm mb-2" style={{ color: "var(--text-muted)" }}>Wave Type</div>
+            <div className="text-sm mb-2" style={{ color: "var(--text-muted)" }}>Instrument</div>
             <div className="grid grid-cols-4 gap-2">
-              {(["sine", "square", "sawtooth", "triangle"] as WaveType[]).map((w) => (
+              {(["flute", "violin", "piano", "marimba"] as WaveType[]).map((w) => (
                 <motion.button
                   key={w}
                   onClick={() => setWaveType(w)}

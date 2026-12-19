@@ -36,7 +36,7 @@ body {
   overflow-x: hidden;
   background-color: #c4a574;
   background-image:
-    linear-gradient(180deg, rgba(92, 58, 24, 0.18), rgba(92, 58, 24, 0.08)),
+    linear-gradient(180deg, rgba(92, 58, 24, 0.16), rgba(92, 58, 24, 0.08)),
     url("/textures/parchment.jpg");
   background-size: auto, 420px 420px;
   color: var(--text-primary);
@@ -69,10 +69,15 @@ body {
   font-family: var(--font-display);
 }
 
+h1,
+h2 {
+  font-family: var(--font-display);
+}
+
 .parchment-page {
   min-height: 100vh;
   background-image:
-    linear-gradient(180deg, rgba(255, 244, 220, 0.28), rgba(120, 78, 32, 0.12)),
+    linear-gradient(180deg, rgba(255, 244, 220, 0.22), rgba(120, 78, 32, 0.1)),
     url("/textures/parchment.jpg");
   background-size: auto, 380px 380px;
 }
@@ -86,16 +91,67 @@ body {
 }
 
 .paper-card,
-.parchment-card {
-  background:
-    linear-gradient(180deg, rgba(255, 246, 226, 0.72), rgba(232, 210, 168, 0.82)),
+.parchment-card,
+.sheet-card {
+  position: relative;
+  background-color: #f7f1e2;
+  background-image:
+    linear-gradient(180deg, rgba(255, 250, 238, 0.55), rgba(236, 224, 196, 0.28)),
+    url("/textures/staff-paper.png"),
     url("/textures/parchment.jpg");
-  background-size: auto, 280px 280px;
-  border: 1px solid rgba(110, 74, 36, 0.28);
+  background-size: auto, 100% auto, 280px 280px;
+  background-repeat: no-repeat, repeat-y, repeat;
+  border: 1px solid rgba(110, 74, 36, 0.22);
   box-shadow:
     0 1px 0 rgba(255, 248, 230, 0.55) inset,
-    0 10px 24px rgba(80, 50, 20, 0.12);
+    0 12px 22px rgba(80, 50, 20, 0.14);
   color: var(--ink);
+  clip-path: polygon(0.6% 1.4%, 8% 0.4%, 22% 1.6%, 41% 0.5%, 63% 1.5%, 81% 0.3%, 99.2% 1.8%, 99.6% 18%, 98.8% 39%, 99.5% 61%, 98.7% 82%, 99.3% 98.4%, 78% 99.4%, 54% 98.6%, 31% 99.5%, 12% 98.5%, 0.7% 99.2%, 1.2% 74%, 0.3% 49%, 1.1% 23%);
+}
+
+.paper-card::before,
+.parchment-card::before,
+.sheet-card::before,
+.paper-card::after,
+.parchment-card::after,
+.sheet-card::after {
+  content: "";
+  position: absolute;
+  width: 78px;
+  height: 28px;
+  background: url("/textures/tape-strip-h.png") center / cover no-repeat;
+  mix-blend-mode: multiply;
+  opacity: 0.92;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.paper-card::before,
+.parchment-card::before,
+.sheet-card::before {
+  top: -8px;
+  left: -10px;
+  transform: rotate(-28deg);
+}
+
+.paper-card::after,
+.parchment-card::after,
+.sheet-card::after {
+  top: -8px;
+  right: -10px;
+  transform: rotate(26deg);
+}
+
+.sheet-title {
+  display: inline-block;
+  padding: 0.35rem 0.9rem 0.45rem;
+  background-color: #f7f1e2;
+  background-image:
+    url("/textures/staff-paper.png"),
+    url("/textures/parchment.jpg");
+  background-size: 100% auto, 220px 220px;
+  box-shadow: 0 8px 16px rgba(80, 50, 20, 0.12);
+  clip-path: polygon(1% 8%, 12% 0, 88% 4%, 99% 0, 100% 86%, 86% 100%, 14% 96%, 0 100%);
 }
 
 .ink-rule {
@@ -105,6 +161,55 @@ body {
 
 .photo-wash {
   filter: sepia(0.28) saturate(0.82) contrast(1.04);
+}
+
+.paper-cut {
+  position: relative;
+  background:
+    linear-gradient(180deg, rgba(255, 248, 232, 0.7), rgba(232, 214, 176, 0.55)),
+    url("/textures/parchment.jpg");
+  background-size: auto, 240px 240px;
+  box-shadow: 0 14px 24px rgba(70, 42, 16, 0.18);
+  clip-path: polygon(1% 6%, 9% 1%, 93% 2%, 99% 8%, 98% 94%, 90% 99%, 8% 98%, 1% 92%);
+}
+
+.paper-key {
+  border: 0;
+  background-size: cover;
+  background-position: center;
+  box-shadow: 0 8px 10px rgba(50, 30, 12, 0.18);
+  cursor: pointer;
+}
+
+.paper-key-white {
+  clip-path: polygon(4% 0, 96% 1%, 100% 8%, 98% 97%, 90% 100%, 8% 99%, 0 94%, 2% 6%);
+}
+
+.paper-key-black {
+  z-index: 2;
+  clip-path: polygon(8% 0, 94% 2%, 100% 10%, 96% 98%, 10% 100%, 0 90%, 3% 8%);
+}
+
+.tape {
+  position: absolute;
+  width: 86px;
+  height: auto;
+  mix-blend-mode: multiply;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.tape-tl { top: -10px; left: -8px; transform: rotate(-32deg); }
+.tape-tr { top: -10px; right: -8px; transform: rotate(30deg) scaleX(-1); }
+.tape-bl { bottom: -8px; left: -6px; transform: rotate(24deg); }
+.tape-br { bottom: -8px; right: -6px; transform: rotate(-26deg) scaleX(-1); }
+
+.photo-cut {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  clip-path: polygon(2% 4%, 14% 0, 86% 3%, 99% 1%, 100% 90%, 88% 100%, 10% 97%, 0 92%);
+  box-shadow: 0 12px 20px rgba(70, 42, 16, 0.16);
 }
 
 @media (prefers-reduced-motion: reduce) {

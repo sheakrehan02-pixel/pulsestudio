@@ -3,6 +3,7 @@ import "./globals.css";
 import AppNavigation from "@/components/AppNavigation";
 import ServiceWorkerRegistration from "@/components/ServiceWorkerRegistration";
 import AudioLifecycle from "@/components/AudioLifecycle";
+import PaperCrumbs from "@/components/PaperCrumbs";
 
 export const metadata: Metadata = {
   title: "Music Lab",
@@ -54,6 +55,7 @@ export default function RootLayout({
       </head>
       <body className="overscroll-none">
         <AudioLifecycle />
+        <PaperCrumbs />
         {children}
         <AppNavigation />
         <ServiceWorkerRegistration />

@@ -28,6 +28,11 @@ const PHOTO_CREDITS = [
     href: "https://commons.wikimedia.org/wiki/File:Keys-piano-sh.jpg",
   },
   {
+    title: "Close-up piano keyboard",
+    detail: "Photographs by Raysonho. CC0, via Wikimedia Commons. Used for the paper-cut keys and keyboard pictures.",
+    href: "https://commons.wikimedia.org/wiki/File:PianoKeyboard3.jpg",
+  },
+  {
     title: "Piano keys, close study",
     detail: "Photograph by Žiga. CC0, via Wikimedia Commons.",
     href: "https://commons.wikimedia.org/wiki/File:Klavir.jpg",
@@ -85,6 +90,11 @@ const SOUND_CREDITS = [
     detail: "Wikimedia Commons drum-kit recordings: Bass drum.ogg, Snare drum unmuffled.ogg, Hi hat closed.ogg. Converted to MP3 and trimmed.",
     href: "https://commons.wikimedia.org/wiki/Category:Sounds_of_drum-kit_instruments",
   },
+  {
+    title: "Violin, flute, and marimba",
+    detail: "University of Iowa MIS. Violin arco, flute with vibrato, and marimba yarn mallets. Converted to MP3 and split into single notes.",
+    href: "https://theremin.music.uiowa.edu/mis.html",
+  },
 ];
 
 export default function CreditsPage() {
@@ -94,7 +104,7 @@ export default function CreditsPage() {
         <p className="text-[11px] uppercase tracking-[0.24em]" style={{ color: "var(--brass)" }}>
           Sources
         </p>
-        <h1 className="mt-2 font-display text-5xl">Credits</h1>
+        <h1 className="sheet-title mt-2 font-display text-5xl">Credits</h1>
         <p className="mt-4 text-sm leading-relaxed" style={{ color: "var(--text-secondary)" }}>
           This prototype uses other people’s photographs, a Mozart manuscript, museum object photos, and recorded instruments.
           Nothing here is an AI-generated stand-in for those sources. Files were resized, converted, or trimmed for the web.
@@ -130,13 +140,11 @@ export default function CreditsPage() {
           <a href="https://commons.wikimedia.org/wiki/File:Pergament.1.jpg" className="underline underline-offset-2">
             Wikimedia Commons
           </a>
+          . Dan-yell, blank staff paper, public domain. Manjil Aryal, beige masking tape, CC0, via the{" "}
+          <a href="https://wordpress.org/photos/photo/38768c59e6/" className="underline underline-offset-2">
+            WordPress Photo Directory
+          </a>
           .
-        </p>
-
-        <h2 className="mt-10 font-display text-3xl">Motion</h2>
-        <p className="mt-3 text-sm leading-relaxed" style={{ color: "var(--text-secondary)" }}>
-          The looping piano and metronome shots were modeled and rendered in Blender for this project.
-          They are original 3D scenes, not scans of the photographed instruments.
         </p>
 
         <p className="mt-10 text-sm">

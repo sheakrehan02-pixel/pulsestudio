@@ -115,7 +115,7 @@ export default function PitchLab({ lab }: PitchLabProps) {
           animate={{ opacity: 1, y: 0 }}
           className="parchment-card p-5 text-center"
         >
-          <h1 className="text-3xl font-display font-semibold" style={{ color: "var(--text-primary)" }}>
+          <h1 className="sheet-title text-3xl font-display font-semibold" style={{ color: "var(--text-primary)" }}>
             {lab.name}
           </h1>
           <p className="text-sm mt-1" style={{ color: "var(--text-muted)" }}>{lab.description}</p>

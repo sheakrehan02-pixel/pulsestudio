@@ -10,7 +10,7 @@ interface CreativityLabProps {
   lab: Lab;
 }
 
-type Instrument = "piano" | "synth" | "marimba";
+type Instrument = "piano" | "violin" | "marimba";
 
 const PIANO_KEYS = [
   { note: "C3", frequency: 130.81, isSharp: false },
@@ -42,7 +42,7 @@ const PIANO_KEYS = [
 
 const PLAY_FN = {
   piano: (f: number, d: number) => playPianoNote(f, d),
-  synth: (f: number, d: number) => playSynthNote(f, d),
+  violin: (f: number, d: number) => playSynthNote(f, d),
   marimba: (f: number, d: number) => playMarimbaNote(f, d),
 };
 
@@ -145,7 +145,7 @@ export default function CreativityLab({ lab }: CreativityLabProps) {
 
         {/* Instrument selector */}
         <div className="flex gap-2 justify-center">
-          {(["piano", "synth", "marimba"] as Instrument[]).map((inst) => (
+          {(["piano", "violin", "marimba"] as Instrument[]).map((inst) => (
             <motion.button
               key={inst}
               onClick={() => setInstrument(inst)}

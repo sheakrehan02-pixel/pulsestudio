@@ -57,7 +57,7 @@ export default function ProgressPage() {
         <p className="text-[11px] uppercase tracking-[0.28em]" style={{ color: "var(--brass)" }}>
           Practice ledger
         </p>
-        <h1 className="mt-2 font-display text-5xl">Stats</h1>
+        <h1 className="sheet-title mt-2 font-display text-5xl">Stats</h1>
         <p className="mt-3 max-w-xl text-sm leading-relaxed" style={{ color: "var(--text-secondary)" }}>
           A plain record of the hours, the rooms you opened, and what the ear still needs.
         </p>

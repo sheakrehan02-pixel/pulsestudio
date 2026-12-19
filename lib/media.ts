@@ -7,6 +7,8 @@ export const PHOTOS = {
   pianoStage: "/photos/piano-stage.jpg",
   pianoKeys: "/photos/piano-keys.jpg",
   pianoKeysClose: "/photos/piano-keys-close.jpg",
+  pianoKeyboard: "/photos/piano-keyboard-2.jpg",
+  pianoKeyboardFront: "/photos/piano-keyboard-3.jpg",
   pianoHandsScore: "/photos/piano-hands-score.jpg",
   pianoHandsBw: "/photos/piano-hands-bw.jpg",
   cristofori: "/photos/cristofori-piano.jpg",

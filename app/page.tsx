@@ -7,7 +7,6 @@ import { needsPretest, needsWeeklyCheck, getSessionData } from "@/lib/sessionPro
 import { SOUND_ARCHETYPES } from "@/lib/soundIdentity";
 import { PHOTOS } from "@/lib/media";
 import PhotoBackdrop from "@/components/PhotoBackdrop";
-import BlenderLoop from "@/components/BlenderLoop";
 import ClickablePiano from "@/components/ClickablePiano";
 import SiteFooter from "@/components/SiteFooter";
 
@@ -46,7 +45,7 @@ export default function LandingPage() {
             <p className="text-[11px] uppercase tracking-[0.28em]" style={{ color: "var(--brass)" }}>
               A paper practice book
             </p>
-            <h1 className="mt-2 font-display text-5xl leading-none md:text-7xl">Music Lab</h1>
+            <h1 className="sheet-title mt-2 font-display text-5xl leading-none md:text-7xl">Music Lab</h1>
           </div>
           <button
             onClick={() => go("/credits")}
@@ -82,7 +81,7 @@ export default function LandingPage() {
             </p>
             <p className="mt-5 max-w-lg text-base leading-relaxed" style={{ color: "var(--text-secondary)" }}>
               Steinway samples from the University of Iowa. Drum hits, woodblock, and clave from public recordings.
-              Mozart, a concert-hall piano, and a Maelzel metronome — credited, not generated.
+              Mozart, a concert-hall piano, real keyboard photographs, and a Maelzel metronome — credited, not generated.
             </p>
 
             {data && data.pretestComplete && (
@@ -113,17 +112,20 @@ export default function LandingPage() {
             <div className="parchment-card overflow-hidden p-3">
               <ClickablePiano />
               <p className="mt-3 text-xs" style={{ color: "var(--text-muted)" }}>
-                Click a key. These are recorded Steinway notes, not synthesized tones.
+                Paper-cut keys made from a real piano photograph. Click one to hear the Steinway sample.
               </p>
             </div>
-            <div className="parchment-card overflow-hidden">
-              <BlenderLoop
-                src="/motion/piano-loop.mp4"
-                poster="/motion/piano-keys-still.png"
-                label="Blender animation of piano keys pressing through a short phrase"
-                className="aspect-[7/4]"
+            <figure className="paper-cut p-3">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={PHOTOS.pianoKeyboardFront}
+                alt="Close-up photograph of real piano keys"
+                className="photo-cut photo-wash w-full"
               />
-            </div>
+              <figcaption className="mt-2 text-xs" style={{ color: "var(--text-muted)" }}>
+                Raysonho, close-up of a piano keyboard
+              </figcaption>
+            </figure>
 
             <div className="grid grid-cols-3 gap-3">
               <figure className="parchment-card overflow-hidden">
@@ -141,14 +143,10 @@ export default function LandingPage() {
                 </figcaption>
               </figure>
               <figure className="parchment-card overflow-hidden">
-                <BlenderLoop
-                  src="/motion/metro-loop.mp4"
-                  poster={PHOTOS.metronome}
-                  label="Blender animation of a wooden metronome with a swinging pendulum"
-                  className="aspect-[4/5]"
-                />
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={PHOTOS.metronome} alt="Maelzel metronome, about 1821, Metropolitan Museum of Art" className="photo-wash aspect-[4/5] w-full object-cover" />
                 <figcaption className="px-2 py-2 text-[10px]" style={{ color: "var(--text-muted)" }}>
-                  Blender metronome
+                  Maelzel metronome, MET
                 </figcaption>
               </figure>
             </div>

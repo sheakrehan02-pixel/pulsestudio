@@ -52,7 +52,7 @@ export default function LabsPage() {
               <p className="text-[11px] uppercase tracking-[0.24em]" style={{ color: "var(--brass)" }}>
                 Twelve rooms
               </p>
-              <h1 className="mt-2 font-display text-5xl md:text-6xl">The labs</h1>
+              <h1 className="sheet-title mt-2 font-display text-5xl md:text-6xl">The labs</h1>
               <p className="mt-3 max-w-xl text-sm leading-relaxed" style={{ color: "var(--text-secondary)" }}>
                 Each room keeps one job: tap, listen, match, or make a small pattern. Photographs sit behind the work so the page feels like a studio, not a dashboard.
               </p>

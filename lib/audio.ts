@@ -1,18 +1,27 @@
-// Sample-based audio engine with immediate playback and a hard stop.
-// Piano: University of Iowa Musical Instrument Samples, Steinway B, mf, Lawrence Fritts.
-// Percussion: Wikimedia Commons drum-kit recordings and Iowa woodblock/clave.
+// Sample-based audio engine.
+// Piano, violin, flute, marimba, woodblock, clave, hi-hat: University of Iowa MIS.
+// Kick, snare, hi-hat: Wikimedia Commons drum-kit recordings.
 
 type Voice = {
   stop: (when?: number) => void;
 };
 
+type SampleBank = Map<string, AudioBuffer>;
+
 let audioContext: AudioContext | null = null;
 let masterGain: GainNode | null = null;
+let analyser: AnalyserNode | null = null;
 let samplesReady: Promise<void> | null = null;
 let playbackGeneration = 0;
+let lastPeak = 0;
+let lastPlay = "none";
 
-const pianoBuffers = new Map<string, AudioBuffer>();
-const percBuffers = new Map<string, AudioBuffer>();
+const pianoBuffers: SampleBank = new Map();
+const percBuffers: SampleBank = new Map();
+const violinBuffers: SampleBank = new Map();
+const fluteBuffers: SampleBank = new Map();
+const marimbaBuffers: SampleBank = new Map();
+const loading = new Map<string, Promise<AudioBuffer | null>>();
 const activeVoices = new Set<Voice>();
 const pendingTimers = new Set<ReturnType<typeof setTimeout>>();
 const pendingWaiters = new Set<() => void>();
@@ -28,6 +37,19 @@ for (let octave = 2; octave <= 6; octave++) {
   }
 }
 
+const MARIMBA_NOTES = ["C4", "Db4", "D4", "Eb4", "E4", "F4", "Gb4", "G4", "Ab4", "A4", "Bb4", "B4"].map(
+  (name, i) => ({ name, midi: 60 + i })
+);
+const FLUTE_NOTES = [
+  { name: "B3", midi: 59 },
+  { name: "C4", midi: 60 },
+  { name: "A4", midi: 69 },
+];
+const VIOLIN_NOTES = [
+  { name: "A4", midi: 69 },
+  { name: "B4", midi: 71 },
+];
+
 function midiFromFrequency(frequency: number): number {
   return 69 + 12 * Math.log2(frequency / 440);
 }
@@ -42,7 +64,10 @@ function getContext(): AudioContext {
       (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
     masterGain = audioContext.createGain();
     masterGain.gain.value = 1;
-    masterGain.connect(audioContext.destination);
+    analyser = audioContext.createAnalyser();
+    analyser.fftSize = 2048;
+    masterGain.connect(analyser);
+    analyser.connect(audioContext.destination);
   }
   return audioContext;
 }
@@ -50,6 +75,33 @@ function getContext(): AudioContext {
 function destination(): AudioNode {
   getContext();
   return masterGain!;
+}
+
+function measurePeak() {
+  if (!analyser) return;
+  const data = new Uint8Array(analyser.fftSize);
+  analyser.getByteTimeDomainData(data);
+  let peak = 0;
+  for (const value of data) {
+    peak = Math.max(peak, Math.abs(value - 128) / 128);
+  }
+  lastPeak = Math.max(lastPeak * 0.85, peak);
+}
+
+export function getAudioDebugState() {
+  measurePeak();
+  return {
+    contextState: audioContext?.state ?? "none",
+    piano: pianoBuffers.size,
+    percussion: percBuffers.size,
+    violin: violinBuffers.size,
+    flute: fluteBuffers.size,
+    marimba: marimbaBuffers.size,
+    voices: activeVoices.size,
+    lastPeak,
+    lastPlay,
+    generation: playbackGeneration,
+  };
 }
 
 export function getPlaybackGeneration(): number {
@@ -71,9 +123,7 @@ export function scheduleAudioTimeout(fn: () => void, ms: number): ReturnType<typ
 export function waitForAudio(ms: number): Promise<void> {
   const generation = playbackGeneration;
   return new Promise((resolve) => {
-    scheduleAudioTimeout(() => {
-      resolve();
-    }, ms);
+    scheduleAudioTimeout(() => resolve(), ms);
     if (generation !== playbackGeneration) resolve();
   });
 }
@@ -87,15 +137,9 @@ export function stopAllAudio(): void {
 
   const ctx = audioContext;
   const now = ctx?.currentTime ?? 0;
-  if (masterGain && ctx) {
-    masterGain.gain.cancelScheduledValues(now);
-    masterGain.gain.setValueAtTime(masterGain.gain.value, now);
-    masterGain.gain.linearRampToValueAtTime(0.0001, now + 0.04);
-  }
-
   activeVoices.forEach((voice) => {
     try {
-      voice.stop(now + 0.05);
+      voice.stop(now);
     } catch {
       // Already stopped.
     }
@@ -103,14 +147,19 @@ export function stopAllAudio(): void {
   activeVoices.clear();
 
   if (masterGain && ctx) {
-    masterGain.gain.setValueAtTime(1, now + 0.06);
+    masterGain.gain.cancelScheduledValues(now);
+    masterGain.gain.setValueAtTime(1, now);
   }
 }
 
-export async function initAudioContext(): Promise<AudioContext> {
+export async function unlockAudio(): Promise<AudioContext> {
   const ctx = getContext();
-  if (ctx.state === "suspended") {
-    await ctx.resume();
+  if (ctx.state !== "running") {
+    try {
+      await ctx.resume();
+    } catch {
+      // Autoplay policies can reject until a later gesture.
+    }
   }
   if (!samplesReady) {
     samplesReady = loadSamples(ctx);
@@ -118,38 +167,72 @@ export async function initAudioContext(): Promise<AudioContext> {
   return ctx;
 }
 
+export async function initAudioContext(): Promise<AudioContext> {
+  return unlockAudio();
+}
+
 export function preloadAudio(): void {
   if (typeof window === "undefined") return;
-  void initAudioContext().then(() => samplesReady);
+  void unlockAudio();
 }
 
 async function decodeUrl(ctx: AudioContext, url: string): Promise<AudioBuffer | null> {
   try {
     const res = await fetch(url);
     if (!res.ok) return null;
-    return await ctx.decodeAudioData(await res.arrayBuffer());
+    const raw = await res.arrayBuffer();
+    return await ctx.decodeAudioData(raw.slice(0));
   } catch {
     return null;
   }
 }
 
-async function loadSamples(ctx: AudioContext): Promise<void> {
-  const pianoJobs = PIANO_NOTES.map(async ({ name }) => {
-    const buf = await decodeUrl(ctx, `/samples/piano/${name}.mp3`);
-    if (buf) pianoBuffers.set(name, buf);
+async function loadOne(ctx: AudioContext, bank: SampleBank, key: string, url: string): Promise<AudioBuffer | null> {
+  const cached = bank.get(key);
+  if (cached) return cached;
+  const pending = loading.get(url);
+  if (pending) return pending;
+  const job = decodeUrl(ctx, url).then((buf) => {
+    if (buf) bank.set(key, buf);
+    loading.delete(url);
+    return buf;
   });
-
-  const percNames = ["kick", "snare", "hihat", "woodblock", "clave", "iowa-hihat"] as const;
-  const percJobs = percNames.map(async (name) => {
-    const buf = await decodeUrl(ctx, `/samples/percussion/${name}.mp3`);
-    if (buf) percBuffers.set(name, buf);
-  });
-
-  await Promise.all([...pianoJobs, ...percJobs]);
+  loading.set(url, job);
+  return job;
 }
 
-function trackVoice(voice: Voice) {
-  activeVoices.add(voice);
+async function loadSamples(ctx: AudioContext): Promise<void> {
+  const jobs: Promise<unknown>[] = [];
+  for (const { name } of PIANO_NOTES) {
+    jobs.push(loadOne(ctx, pianoBuffers, name, `/samples/piano/${name}.mp3`));
+  }
+  for (const name of ["kick", "snare", "hihat", "woodblock", "clave", "iowa-hihat"]) {
+    jobs.push(loadOne(ctx, percBuffers, name, `/samples/percussion/${name}.mp3`));
+  }
+  for (const { name } of VIOLIN_NOTES) {
+    jobs.push(loadOne(ctx, violinBuffers, name, `/samples/violin/${name}.mp3`));
+  }
+  for (const { name } of FLUTE_NOTES) {
+    jobs.push(loadOne(ctx, fluteBuffers, name, `/samples/flute/${name}.mp3`));
+  }
+  for (const { name } of MARIMBA_NOTES) {
+    jobs.push(loadOne(ctx, marimbaBuffers, name, `/samples/marimba/${name}.mp3`));
+  }
+  await Promise.all(jobs);
+}
+
+function nearestNote(frequency: number, notes: { name: string; midi: number }[]) {
+  const midi = midiFromFrequency(frequency);
+  let best = notes[0]!;
+  let bestDist = Math.abs(best.midi - midi);
+  for (const note of notes) {
+    const dist = Math.abs(note.midi - midi);
+    if (dist < bestDist) {
+      best = note;
+      bestDist = dist;
+    }
+  }
+  return best;
 }
 
 function playBuffer(
@@ -165,12 +248,12 @@ function playBuffer(
   gainNode.connect(destination());
 
   const now = ctx.currentTime;
-  const peak = options.gain ?? 0.85;
+  const peak = options.gain ?? 0.9;
   const natural = buffer.duration / (options.rate ?? 1);
   const duration = Math.min(options.duration ?? natural, natural);
   gainNode.gain.setValueAtTime(0.0001, now);
-  gainNode.gain.exponentialRampToValueAtTime(peak, now + 0.01);
-  const fadeAt = Math.max(now + 0.03, now + duration - 0.08);
+  gainNode.gain.exponentialRampToValueAtTime(peak, now + 0.008);
+  const fadeAt = Math.max(now + 0.03, now + duration - 0.06);
   gainNode.gain.setValueAtTime(peak, fadeAt);
   gainNode.gain.exponentialRampToValueAtTime(0.0001, now + duration);
 
@@ -183,89 +266,63 @@ function playBuffer(
       }
     },
   };
-  trackVoice(voice);
+  activeVoices.add(voice);
   source.onended = () => activeVoices.delete(voice);
   source.start(now);
   source.stop(now + duration + 0.02);
+  window.setTimeout(measurePeak, 40);
 }
 
-function nearestPianoSample(frequency: number): { name: string; midi: number } {
-  const midi = midiFromFrequency(frequency);
-  let best = PIANO_NOTES[0]!;
-  let bestDist = Math.abs(best.midi - midi);
-  for (const note of PIANO_NOTES) {
-    const dist = Math.abs(note.midi - midi);
-    if (dist < bestDist) {
-      best = note;
-      bestDist = dist;
-    }
-  }
-  return best;
-}
-
-function playOscillator(
+async function playFromBank(
+  bank: SampleBank,
+  notes: { name: string; midi: number }[],
+  folder: string,
   frequency: number,
   duration: number,
-  volume = 0.2,
-  type: OscillatorType = "triangle"
+  gain: number,
+  label: string
 ) {
-  const ctx = getContext();
-  const now = ctx.currentTime;
-  const osc = ctx.createOscillator();
-  const gain = ctx.createGain();
-  osc.connect(gain);
-  gain.connect(destination());
-  osc.frequency.value = frequency;
-  osc.type = type;
-  gain.gain.setValueAtTime(0.0001, now);
-  gain.gain.exponentialRampToValueAtTime(volume, now + 0.012);
-  gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
-  const voice: Voice = {
-    stop: (when) => {
-      try {
-        osc.stop(when);
-      } catch {
-        // Already stopped.
-      }
-    },
-  };
-  trackVoice(voice);
-  osc.onended = () => activeVoices.delete(voice);
-  osc.start(now);
-  osc.stop(now + duration + 0.02);
+  const ctx = await unlockAudio();
+  const sample = nearestNote(frequency, notes);
+  const buffer =
+    bank.get(sample.name) ??
+    (await loadOne(ctx, bank, sample.name, `/samples/${folder}/${sample.name}.mp3`));
+  if (!buffer) {
+    lastPlay = `${label}:missing:${sample.name}`;
+    return false;
+  }
+  playBuffer(ctx, buffer, {
+    rate: frequency / frequencyFromMidi(sample.midi),
+    gain,
+    duration,
+  });
+  lastPlay = `${label}:${sample.name}`;
+  return true;
 }
 
 export async function playClickSound(frequency: number = 800, duration: number = 0.1) {
-  const ctx = await initAudioContext();
-  const wood = percBuffers.get(frequency >= 900 ? "clave" : "woodblock");
-  if (wood) {
-    playBuffer(ctx, wood, { gain: 0.7, duration: Math.max(duration, 0.16) });
+  const ctx = await unlockAudio();
+  const key = frequency >= 900 ? "clave" : "woodblock";
+  const buffer =
+    percBuffers.get(key) ??
+    (await loadOne(ctx, percBuffers, key, `/samples/percussion/${key}.mp3`)) ??
+    percBuffers.get("clave") ??
+    percBuffers.get("woodblock");
+  if (!buffer) {
+    lastPlay = "click:missing";
     return;
   }
-  playOscillator(frequency, Math.max(duration, 0.08), 0.16, "square");
+  playBuffer(ctx, buffer, { gain: 0.9, duration: Math.max(duration, buffer.duration) });
+  lastPlay = `click:${key}`;
 }
 
 export async function playPianoNote(frequency: number, duration: number = 0.8) {
-  const ctx = await initAudioContext();
-  const sample = nearestPianoSample(frequency);
-  const buffer = pianoBuffers.get(sample.name);
-  if (!buffer) {
-    playOscillator(frequency, Math.max(duration, 0.35), 0.18, "triangle");
-    void samplesReady;
-    return;
-  }
-  const rate = frequency / frequencyFromMidi(sample.midi);
-  playBuffer(ctx, buffer, {
-    rate,
-    gain: 0.9,
-    duration: Math.max(duration, 0.7),
-  });
+  await playFromBank(pianoBuffers, PIANO_NOTES, "piano", frequency, Math.max(duration, 0.55), 0.92, "piano");
 }
 
 export async function playSuccessSound() {
   const generation = playbackGeneration;
-  const frequencies = [523.25, 659.25, 783.99];
-  frequencies.forEach((freq, index) => {
+  [523.25, 659.25, 783.99].forEach((freq, index) => {
     scheduleAudioTimeout(() => {
       if (generation === playbackGeneration) void playPianoNote(freq, 0.45);
     }, index * 80);
@@ -276,44 +333,65 @@ export async function playErrorSound() {
   await playPianoNote(196, 0.4);
 }
 
+export async function playViolinNote(frequency: number, duration: number = 0.8) {
+  await playFromBank(violinBuffers, VIOLIN_NOTES, "violin", frequency, duration, 0.88, "violin");
+}
+
+export async function playFluteNote(frequency: number, duration: number = 0.7) {
+  await playFromBank(fluteBuffers, FLUTE_NOTES, "flute", frequency, duration, 0.88, "flute");
+}
+
 export async function playSynthNote(frequency: number, duration: number = 0.4) {
-  await initAudioContext();
-  playOscillator(frequency, duration, 0.16, "sawtooth");
+  await playViolinNote(frequency, duration);
 }
 
 export async function playMarimbaNote(frequency: number, duration: number = 0.3) {
-  await initAudioContext();
-  playOscillator(frequency, duration, 0.28, "sine");
+  await playFromBank(
+    marimbaBuffers,
+    MARIMBA_NOTES,
+    "marimba",
+    frequency,
+    Math.max(duration, 0.45),
+    0.9,
+    "marimba"
+  );
+}
+
+async function playPerc(name: string, gain: number, duration: number) {
+  const ctx = await unlockAudio();
+  const buffer =
+    percBuffers.get(name) ?? (await loadOne(ctx, percBuffers, name, `/samples/percussion/${name}.mp3`));
+  if (!buffer) {
+    lastPlay = `${name}:missing`;
+    return;
+  }
+  playBuffer(ctx, buffer, { gain, duration });
+  lastPlay = name;
 }
 
 export async function playKick() {
-  const ctx = await initAudioContext();
-  const buffer = percBuffers.get("kick");
-  if (buffer) {
-    playBuffer(ctx, buffer, { gain: 0.95, duration: 0.7 });
-    return;
-  }
-  playOscillator(70, 0.18, 0.35, "sine");
+  await playPerc("kick", 0.95, 0.7);
 }
 
 export async function playSnare() {
-  const ctx = await initAudioContext();
-  const buffer = percBuffers.get("snare");
-  if (buffer) {
-    playBuffer(ctx, buffer, { gain: 0.85, duration: 0.5 });
-    return;
-  }
-  playOscillator(190, 0.1, 0.2, "triangle");
+  await playPerc("snare", 0.9, 0.5);
 }
 
 export async function playHiHat() {
-  const ctx = await initAudioContext();
-  const buffer = percBuffers.get("iowa-hihat") ?? percBuffers.get("hihat");
-  if (buffer) {
-    playBuffer(ctx, buffer, { gain: 0.55, duration: 0.28 });
+  const ctx = await unlockAudio();
+  const iowa =
+    percBuffers.get("iowa-hihat") ??
+    (await loadOne(ctx, percBuffers, "iowa-hihat", "/samples/percussion/iowa-hihat.mp3"));
+  const fallback =
+    iowa ??
+    percBuffers.get("hihat") ??
+    (await loadOne(ctx, percBuffers, "hihat", "/samples/percussion/hihat.mp3"));
+  if (!fallback) {
+    lastPlay = "hihat:missing";
     return;
   }
-  playOscillator(7000, 0.05, 0.08, "square");
+  playBuffer(ctx, fallback, { gain: 0.7, duration: 0.28 });
+  lastPlay = iowa ? "iowa-hihat" : "hihat";
 }
 
 export async function playWaveNote(
@@ -322,8 +400,12 @@ export async function playWaveNote(
   duration = 0.4,
   volume = 0.25
 ) {
-  await initAudioContext();
-  playOscillator(frequency, duration, volume, waveType);
+  void volume;
+  if (waveType === "sine" || waveType === "triangle") {
+    await playFluteNote(frequency, duration);
+    return;
+  }
+  await playViolinNote(frequency, duration);
 }
 
 export async function playMetronomeBeats(bpm: number, count: number, onBeat?: (i: number) => void) {
@@ -333,9 +415,7 @@ export async function playMetronomeBeats(bpm: number, count: number, onBeat?: (i
     if (generation !== playbackGeneration) return;
     onBeat?.(i);
     void playClickSound(i === 0 ? 1000 : 800, 0.08);
-    if (i < count - 1) {
-      await waitForAudio(interval);
-    }
+    if (i < count - 1) await waitForAudio(interval);
   }
 }
 
@@ -347,9 +427,7 @@ export async function playNoteSequence(
   const generation = playbackGeneration;
   for (let i = 0; i < frequencies.length; i++) {
     if (generation !== playbackGeneration) return;
-    if (i > 0) {
-      await waitForAudio(gapMs);
-    }
+    if (i > 0) await waitForAudio(gapMs);
     if (generation !== playbackGeneration) return;
     await playFn(frequencies[i]!);
   }
@@ -361,11 +439,13 @@ export async function playDynamicNote(
   endVolume: number,
   duration = 1.2
 ) {
-  const ctx = await initAudioContext();
-  const sample = nearestPianoSample(frequency);
-  const buffer = pianoBuffers.get(sample.name);
+  const ctx = await unlockAudio();
+  const sample = nearestNote(frequency, PIANO_NOTES);
+  const buffer =
+    pianoBuffers.get(sample.name) ??
+    (await loadOne(ctx, pianoBuffers, sample.name, `/samples/piano/${sample.name}.mp3`));
   if (!buffer) {
-    playOscillator(frequency, duration, Math.max(startVolume, endVolume), "sine");
+    lastPlay = "dynamic:missing";
     return;
   }
 
@@ -388,8 +468,10 @@ export async function playDynamicNote(
       }
     },
   };
-  trackVoice(voice);
+  activeVoices.add(voice);
   source.onended = () => activeVoices.delete(voice);
   source.start(now);
   source.stop(now + duration + 0.12);
+  lastPlay = `dynamic:${sample.name}`;
+  window.setTimeout(measurePeak, 80);
 }
