@@ -5,7 +5,7 @@ import ServiceWorkerRegistration from "@/components/ServiceWorkerRegistration";
 
 export const metadata: Metadata = {
   title: "Music Lab",
-  description: "Explore sound, experiment with music, learn through play. Interactive music labs for rhythm, pitch, harmony & creativity.",
+  description: "A browser practice room for rhythm, pitch, harmony, and listening. Real piano samples, credited photographs, and twelve short labs.",
   manifest: "/manifest.json",
   appleWebApp: {
     capable: true,
@@ -27,7 +27,7 @@ export const viewport: Viewport = {
   maximumScale: 1,
   userScalable: false,
   viewportFit: "cover",
-  themeColor: "#5a9a8e",
+  themeColor: "#16110e",
 };
 
 export default function RootLayout({
@@ -38,14 +38,18 @@ export default function RootLayout({
   return (
     <html lang="en">
       <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link
+          href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,600;0,6..72,700;1,6..72,400;1,6..72,600&family=Source+Sans+3:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap"
+          rel="stylesheet"
+        />
         <link rel="manifest" href="/manifest.json" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
         <meta name="apple-mobile-web-app-title" content="Music Lab" />
         <meta name="mobile-web-app-capable" content="yes" />
         <link rel="apple-touch-icon" href="/icon-192.svg" />
-        <link rel="apple-touch-icon" sizes="180x180" href="/icon-192.svg" />
-        <link rel="apple-touch-icon" sizes="512x512" href="/icon-512.svg" />
       </head>
       <body className="overscroll-none">
         {children}
@@ -55,4 +59,3 @@ export default function RootLayout({
     </html>
   );
 }
-

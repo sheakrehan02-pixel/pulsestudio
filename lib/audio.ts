@@ -1,103 +1,166 @@
-// Audio utility functions using Web Audio API
+// Sample-based audio engine.
+// Piano: University of Iowa Musical Instrument Samples, Steinway B, mf, Lawrence Fritts.
+// Percussion: Wikimedia Commons drum-kit recordings and Iowa woodblock/clave.
 
 let audioContext: AudioContext | null = null;
+let samplesReady: Promise<void> | null = null;
 
-// Initialize audio context (required for Web Audio API)
+const pianoBuffers = new Map<string, AudioBuffer>();
+const percBuffers = new Map<string, AudioBuffer>();
+
+const PIANO_NOTES: { name: string; midi: number }[] = [];
+const NOTE_NAMES = ["C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"];
+for (let octave = 2; octave <= 6; octave++) {
+  for (let i = 0; i < NOTE_NAMES.length; i++) {
+    const name = `${NOTE_NAMES[i]}${octave}`;
+    const midi = (octave + 1) * 12 + i;
+    PIANO_NOTES.push({ name, midi });
+    if (name === "C6") break;
+  }
+}
+
+function midiFromFrequency(frequency: number): number {
+  return 69 + 12 * Math.log2(frequency / 440);
+}
+
+function frequencyFromMidi(midi: number): number {
+  return 440 * Math.pow(2, (midi - 69) / 12);
+}
+
 export async function initAudioContext(): Promise<AudioContext> {
   if (!audioContext) {
-    audioContext = new (window.AudioContext || (window as any).webkitAudioContext)();
+    audioContext = new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
   }
-  // Resume if suspended (browsers require user interaction)
   if (audioContext.state === "suspended") {
     await audioContext.resume();
   }
+  if (!samplesReady) {
+    samplesReady = loadSamples(audioContext);
+  }
+  await samplesReady;
   return audioContext;
 }
 
-// Play a click sound (metronome tick) - more musical
-export async function playClickSound(frequency: number = 800, duration: number = 0.1) {
-  const ctx = await initAudioContext();
-  const now = ctx.currentTime;
-  
-  // Use a more pleasant tone with slight attack
-  const oscillator = ctx.createOscillator();
-  const gainNode = ctx.createGain();
+async function loadSamples(ctx: AudioContext): Promise<void> {
+  const pianoJobs = PIANO_NOTES.map(async ({ name }) => {
+    try {
+      const res = await fetch(`/samples/piano/${name}.mp3`);
+      if (!res.ok) return;
+      const buf = await ctx.decodeAudioData(await res.arrayBuffer());
+      pianoBuffers.set(name, buf);
+    } catch {
+      // Keep going; oscillator fallback covers missing files.
+    }
+  });
 
-  oscillator.connect(gainNode);
+  const percNames = ["kick", "snare", "hihat", "woodblock", "clave", "iowa-hihat"] as const;
+  const percJobs = percNames.map(async (name) => {
+    try {
+      const res = await fetch(`/samples/percussion/${name}.mp3`);
+      if (!res.ok) return;
+      const buf = await ctx.decodeAudioData(await res.arrayBuffer());
+      percBuffers.set(name, buf);
+    } catch {
+      // Fallback oscillators remain available.
+    }
+  });
+
+  await Promise.all([...pianoJobs, ...percJobs]);
+}
+
+function playBuffer(
+  ctx: AudioContext,
+  buffer: AudioBuffer,
+  options: { rate?: number; gain?: number; duration?: number; when?: number } = {}
+) {
+  const source = ctx.createBufferSource();
+  const gainNode = ctx.createGain();
+  source.buffer = buffer;
+  source.playbackRate.value = options.rate ?? 1;
+  source.connect(gainNode);
   gainNode.connect(ctx.destination);
 
-  oscillator.frequency.value = frequency;
-  oscillator.type = "sine";
+  const now = options.when ?? ctx.currentTime;
+  const peak = options.gain ?? 0.85;
+  const duration = options.duration ?? buffer.duration / (options.rate ?? 1);
+  gainNode.gain.setValueAtTime(0.0001, now);
+  gainNode.gain.exponentialRampToValueAtTime(peak, now + 0.008);
+  gainNode.gain.setValueAtTime(peak, now + Math.max(0.02, duration - 0.08));
+  gainNode.gain.exponentialRampToValueAtTime(0.0001, now + duration);
 
-  // Quick attack, smooth release
-  gainNode.gain.setValueAtTime(0, now);
-  gainNode.gain.linearRampToValueAtTime(0.25, now + 0.01);
-  gainNode.gain.exponentialRampToValueAtTime(0.01, now + duration);
-
-  oscillator.start(now);
-  oscillator.stop(now + duration);
+  source.start(now);
+  source.stop(now + duration + 0.02);
 }
 
-// Play a piano note with more realistic sound
-// Uses multiple oscillators to simulate piano harmonics
+function nearestPianoSample(frequency: number): { name: string; midi: number } {
+  const midi = midiFromFrequency(frequency);
+  let best = PIANO_NOTES[0]!;
+  let bestDist = Math.abs(best.midi - midi);
+  for (const note of PIANO_NOTES) {
+    const dist = Math.abs(note.midi - midi);
+    if (dist < bestDist) {
+      best = note;
+      bestDist = dist;
+    }
+  }
+  return best;
+}
+
+async function playOscillatorFallback(frequency: number, duration: number, volume = 0.2) {
+  const ctx = audioContext ?? (await initAudioContext());
+  const now = ctx.currentTime;
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+  osc.frequency.value = frequency;
+  osc.type = "triangle";
+  gain.gain.setValueAtTime(0, now);
+  gain.gain.linearRampToValueAtTime(volume, now + 0.01);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+  osc.start(now);
+  osc.stop(now + duration);
+}
+
+export async function playClickSound(frequency: number = 800, duration: number = 0.1) {
+  const ctx = await initAudioContext();
+  const wood = percBuffers.get(frequency >= 900 ? "clave" : "woodblock");
+  if (wood) {
+    playBuffer(ctx, wood, { gain: 0.7, duration: Math.max(duration, 0.18) });
+    return;
+  }
+  await playOscillatorFallback(frequency, duration, 0.18);
+}
+
 export async function playPianoNote(frequency: number, duration: number = 0.3) {
   const ctx = await initAudioContext();
-  const now = ctx.currentTime;
-  
-  // Create a more complex sound with harmonics (like a real piano)
-  const harmonics = [
-    { freq: frequency, gain: 0.6 }, // Fundamental
-    { freq: frequency * 2, gain: 0.3 }, // Octave
-    { freq: frequency * 3, gain: 0.1 }, // Fifth
-  ];
-
-  harmonics.forEach((harmonic, index) => {
-    const oscillator = ctx.createOscillator();
-    const gainNode = ctx.createGain();
-    const filter = ctx.createBiquadFilter();
-
-    oscillator.connect(filter);
-    filter.connect(gainNode);
-    gainNode.connect(ctx.destination);
-
-    oscillator.frequency.value = harmonic.freq;
-    oscillator.type = index === 0 ? "sine" : "triangle"; // Mix of waveforms
-    
-    // Low-pass filter for warmer sound
-    filter.type = "lowpass";
-    filter.frequency.value = 2000;
-    filter.Q.value = 1;
-
-    // Envelope: attack, sustain, release
-    const attackTime = 0.01;
-    const releaseTime = duration * 0.3;
-    
-    gainNode.gain.setValueAtTime(0, now);
-    gainNode.gain.linearRampToValueAtTime(harmonic.gain * 0.3, now + attackTime);
-    gainNode.gain.exponentialRampToValueAtTime(0.01, now + duration - releaseTime);
-    gainNode.gain.linearRampToValueAtTime(0, now + duration);
-
-    oscillator.start(now);
-    oscillator.stop(now + duration);
+  const sample = nearestPianoSample(frequency);
+  const buffer = pianoBuffers.get(sample.name);
+  if (!buffer) {
+    await playOscillatorFallback(frequency, duration, 0.22);
+    return;
+  }
+  const rate = frequency / frequencyFromMidi(sample.midi);
+  playBuffer(ctx, buffer, {
+    rate,
+    gain: 0.9,
+    duration: Math.max(duration, 0.35),
   });
 }
 
-// Play a success sound
 export async function playSuccessSound() {
-  const frequencies = [523.25, 659.25, 783.99]; // C, E, G major chord
+  const frequencies = [523.25, 659.25, 783.99];
   frequencies.forEach((freq, index) => {
     setTimeout(() => {
-      playPianoNote(freq, 0.2);
-    }, index * 50);
+      void playPianoNote(freq, 0.35);
+    }, index * 70);
   });
 }
 
-// Play an error sound
 export async function playErrorSound() {
-  await playPianoNote(200, 0.2);
+  await playPianoNote(196, 0.35);
 }
 
-// Synth-style note (brighter, more sustain)
 export async function playSynthNote(frequency: number, duration: number = 0.4) {
   const ctx = await initAudioContext();
   const now = ctx.currentTime;
@@ -119,8 +182,9 @@ export async function playSynthNote(frequency: number, duration: number = 0.4) {
   osc.stop(now + duration);
 }
 
-// Marimba-style (wooden percussion)
 export async function playMarimbaNote(frequency: number, duration: number = 0.3) {
+  // Creativity Lab still offers a wooden mallet color; keep a short synthesized mallet
+  // so the three instrument choices stay distinct from the sampled piano.
   const ctx = await initAudioContext();
   const now = ctx.currentTime;
   const osc = ctx.createOscillator();
@@ -135,73 +199,34 @@ export async function playMarimbaNote(frequency: number, duration: number = 0.3)
   osc.stop(now + duration);
 }
 
-// Drum-style sounds for sequencer
 export async function playKick() {
   const ctx = await initAudioContext();
-  const now = ctx.currentTime;
-  const osc = ctx.createOscillator();
-  const gain = ctx.createGain();
-  osc.connect(gain);
-  gain.connect(ctx.destination);
-  osc.frequency.setValueAtTime(150, now);
-  osc.frequency.exponentialRampToValueAtTime(40, now + 0.1);
-  osc.type = "sine";
-  gain.gain.setValueAtTime(0.6, now);
-  gain.gain.exponentialRampToValueAtTime(0.01, now + 0.15);
-  osc.start(now);
-  osc.stop(now + 0.2);
+  const buffer = percBuffers.get("kick");
+  if (buffer) {
+    playBuffer(ctx, buffer, { gain: 0.95, duration: 0.7 });
+    return;
+  }
+  await playOscillatorFallback(80, 0.18, 0.4);
 }
 
 export async function playSnare() {
   const ctx = await initAudioContext();
-  const now = ctx.currentTime;
-  const noise = ctx.createBufferSource();
-  const buf = ctx.createBuffer(1, ctx.sampleRate * 0.1, ctx.sampleRate);
-  const data = buf.getChannelData(0);
-  for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * 0.5;
-  noise.buffer = buf;
-  const filter = ctx.createBiquadFilter();
-  filter.type = "highpass";
-  filter.frequency.value = 1000;
-  const gain = ctx.createGain();
-  noise.connect(filter);
-  filter.connect(gain);
-  gain.connect(ctx.destination);
-  gain.gain.setValueAtTime(0.4, now);
-  gain.gain.exponentialRampToValueAtTime(0.01, now + 0.08);
-  noise.start(now);
-  noise.stop(now + 0.1);
-  const tone = ctx.createOscillator();
-  const tg = ctx.createGain();
-  tone.connect(tg);
-  tg.connect(ctx.destination);
-  tone.frequency.value = 200;
-  tone.type = "triangle";
-  tg.gain.setValueAtTime(0.2, now);
-  tg.gain.exponentialRampToValueAtTime(0.01, now + 0.05);
-  tone.start(now);
-  tone.stop(now + 0.08);
+  const buffer = percBuffers.get("snare");
+  if (buffer) {
+    playBuffer(ctx, buffer, { gain: 0.85, duration: 0.55 });
+    return;
+  }
+  await playOscillatorFallback(200, 0.1, 0.25);
 }
 
 export async function playHiHat() {
   const ctx = await initAudioContext();
-  const now = ctx.currentTime;
-  const buf = ctx.createBuffer(1, ctx.sampleRate * 0.05, ctx.sampleRate);
-  const data = buf.getChannelData(0);
-  for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * 0.3;
-  const noise = ctx.createBufferSource();
-  noise.buffer = buf;
-  const filter = ctx.createBiquadFilter();
-  filter.type = "highpass";
-  filter.frequency.value = 7000;
-  const gain = ctx.createGain();
-  noise.connect(filter);
-  filter.connect(gain);
-  gain.connect(ctx.destination);
-  gain.gain.setValueAtTime(0.3, now);
-  gain.gain.exponentialRampToValueAtTime(0.01, now + 0.04);
-  noise.start(now);
-  noise.stop(now + 0.05);
+  const buffer = percBuffers.get("iowa-hihat") ?? percBuffers.get("hihat");
+  if (buffer) {
+    playBuffer(ctx, buffer, { gain: 0.55, duration: 0.28 });
+    return;
+  }
+  await playOscillatorFallback(8000, 0.05, 0.12);
 }
 
 export async function playWaveNote(
@@ -256,17 +281,34 @@ export async function playDynamicNote(
   duration = 1.2
 ) {
   const ctx = await initAudioContext();
-  const now = ctx.currentTime;
-  const osc = ctx.createOscillator();
-  const gain = ctx.createGain();
-  osc.connect(gain);
-  gain.connect(ctx.destination);
-  osc.frequency.value = frequency;
-  osc.type = "sine";
-  gain.gain.setValueAtTime(startVolume, now);
-  gain.gain.linearRampToValueAtTime(endVolume, now + duration);
-  gain.gain.linearRampToValueAtTime(0.001, now + duration + 0.05);
-  osc.start(now);
-  osc.stop(now + duration + 0.1);
-}
+  const sample = nearestPianoSample(frequency);
+  const buffer = pianoBuffers.get(sample.name);
+  if (!buffer) {
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.frequency.value = frequency;
+    osc.type = "sine";
+    gain.gain.setValueAtTime(startVolume, now);
+    gain.gain.linearRampToValueAtTime(endVolume, now + duration);
+    gain.gain.linearRampToValueAtTime(0.001, now + duration + 0.05);
+    osc.start(now);
+    osc.stop(now + duration + 0.1);
+    return;
+  }
 
+  const source = ctx.createBufferSource();
+  const gain = ctx.createGain();
+  source.buffer = buffer;
+  source.playbackRate.value = frequency / frequencyFromMidi(sample.midi);
+  source.connect(gain);
+  gain.connect(ctx.destination);
+  const now = ctx.currentTime;
+  gain.gain.setValueAtTime(Math.max(0.001, startVolume), now);
+  gain.gain.linearRampToValueAtTime(Math.max(0.001, endVolume), now + duration);
+  gain.gain.linearRampToValueAtTime(0.001, now + duration + 0.08);
+  source.start(now);
+  source.stop(now + duration + 0.12);
+}

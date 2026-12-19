@@ -3,7 +3,8 @@
 import { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
-import AmbientBackground from "@/components/AmbientBackground";
+import PhotoBackdrop from "@/components/PhotoBackdrop";
+import { PHOTOS } from "@/lib/media";
 import SoundIdentityCard from "@/components/SoundIdentityCard";
 import SeasonJourney from "@/components/SeasonJourney";
 import MilestoneReveal from "@/components/MilestoneReveal";
@@ -97,7 +98,7 @@ export default function StudioPage() {
 
   return (
     <div className="min-h-screen relative overflow-hidden pb-24" style={{ background: "var(--bg-deep)" }}>
-      <AmbientBackground variant="home" />
+      <PhotoBackdrop src={PHOTOS.pianoHandsBw} dim={0.76} />
 
       <AnimatePresence mode="wait">
         {phase === "intro" && (

@@ -16,8 +16,8 @@ export default function LabTip({ title, tips, defaultOpen = false }: LabTipProps
     <div
       className="rounded-xl overflow-hidden"
       style={{
-        background: "var(--accent-teal-soft)",
-        border: "1px solid rgba(90, 154, 142, 0.3)",
+        background: "rgba(22,17,14,0.82)",
+        border: "1px solid var(--border-warm)",
       }}
     >
       <button

@@ -5,8 +5,8 @@ import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import AssessmentRunner from "@/components/AssessmentRunner";
 import SkillRadar from "@/components/SkillRadar";
-import AmbientBackground from "@/components/AmbientBackground";
-import FloatingNotes from "@/components/FloatingNotes";
+import PhotoBackdrop from "@/components/PhotoBackdrop";
+import { PHOTOS } from "@/lib/media";
 import { getPretestQuestions, getRecommendedLabs } from "@/lib/assessment";
 import { savePretestResults } from "@/lib/sessionProgress";
 import { LABS } from "@/lib/labs";
@@ -24,8 +24,7 @@ export default function AssessmentPage() {
   if (phase === "intro") {
     return (
       <div className="min-h-screen relative overflow-hidden flex items-center justify-center p-6 pb-24">
-        <AmbientBackground variant="home" />
-        <FloatingNotes />
+        <PhotoBackdrop src={PHOTOS.mozartLange} dim={0.74} />
         <motion.div
           initial={{ opacity: 0, y: 24 }}
           animate={{ opacity: 1, y: 0 }}
@@ -46,10 +45,10 @@ export default function AssessmentPage() {
               onClick={() => setPhase("test")}
               whileHover={{ scale: 1.03 }}
               whileTap={{ scale: 0.97 }}
-              className="px-10 py-4 rounded-full text-lg font-semibold text-white"
+              className="px-10 py-4 text-lg font-semibold"
               style={{
-                background: "linear-gradient(135deg, var(--accent-teal), #4a8578)",
-                boxShadow: "0 4px 24px rgba(90, 154, 142, 0.35)",
+                background: "var(--paper)",
+                color: "var(--ink)",
               }}
             >
               Start Pretest
@@ -101,10 +100,10 @@ export default function AssessmentPage() {
             onClick={() => setPhase("identity")}
             whileHover={{ scale: 1.03 }}
             whileTap={{ scale: 0.97 }}
-            className="w-full py-4 rounded-full text-lg font-semibold text-white"
+            className="w-full py-4 text-lg font-semibold"
             style={{
-              background: "linear-gradient(135deg, var(--accent-teal), #4a8578)",
-              boxShadow: "0 4px 24px rgba(90, 154, 142, 0.35)",
+              background: "var(--paper)",
+              color: "var(--ink)",
             }}
           >
             Discover Your Sound Identity
@@ -129,7 +128,7 @@ export default function AssessmentPage() {
             transition={{ delay: 1 }}
             onClick={() => setPhase("recommendations")}
             whileHover={{ scale: 1.03 }}
-            className="w-full py-4 rounded-full text-lg font-semibold text-white"
+            className="w-full py-4 text-lg font-semibold text-white"
             style={{
               background: `linear-gradient(135deg, ${archetype.accent}, ${archetype.accent}aa)`,
             }}
@@ -167,13 +166,13 @@ export default function AssessmentPage() {
                 onClick={() => router.push(`/labs/${labId}`)}
                 whileHover={{ scale: 1.02 }}
                 whileTap={{ scale: 0.98 }}
-                className={`w-full p-5 rounded-2xl text-left bg-gradient-to-br ${lab.gradient}`}
+                className="paper-card w-full p-5 text-left"
               >
                 <div className="flex items-center gap-3">
                   <LabIcon id={lab.icon} size={28} />
                   <div>
-                    <div className="font-semibold text-white">{lab.name}</div>
-                    <div className="text-sm text-white/80">{lab.description}</div>
+                    <div className="font-semibold">{lab.name}</div>
+                    <div className="text-sm" style={{ color: "var(--text-muted)" }}>{lab.description}</div>
                   </div>
                 </div>
               </motion.button>
@@ -183,8 +182,8 @@ export default function AssessmentPage() {
           <motion.button
             onClick={() => router.push("/labs")}
             whileHover={{ scale: 1.02 }}
-            className="w-full py-4 rounded-full font-semibold text-white"
-            style={{ background: "linear-gradient(135deg, var(--accent-teal), #4a8578)" }}
+            className="w-full py-4 font-semibold"
+            style={{ background: "var(--paper)", color: "var(--ink)" }}
           >
             Explore All Labs
           </motion.button>

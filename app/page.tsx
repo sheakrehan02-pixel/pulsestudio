@@ -2,13 +2,13 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { motion } from "framer-motion";
-import FloatingNotes from "@/components/FloatingNotes";
-import AmbientBackground from "@/components/AmbientBackground";
 import { playClickSound } from "@/lib/audio";
 import { needsPretest, needsWeeklyCheck, getSessionData } from "@/lib/sessionProgress";
-import { LabIcon } from "@/components/icons";
 import { SOUND_ARCHETYPES } from "@/lib/soundIdentity";
+import { PHOTOS } from "@/lib/media";
+import PhotoBackdrop from "@/components/PhotoBackdrop";
+import BlenderLoop from "@/components/BlenderLoop";
+import SiteFooter from "@/components/SiteFooter";
 
 export default function LandingPage() {
   const router = useRouter();
@@ -35,185 +35,126 @@ export default function LandingPage() {
   const identity = data?.soundIdentity ? SOUND_ARCHETYPES[data.soundIdentity] : null;
 
   return (
-    <div
-      className="min-h-screen flex items-center justify-center relative overflow-hidden"
-      style={{ background: "var(--bg-deep)" }}
-    >
-      <AmbientBackground variant="home" />
-      <FloatingNotes />
+    <div className="relative min-h-screen overflow-hidden">
+      <PhotoBackdrop src={PHOTOS.pianoStage} dim={0.8} />
 
-      <motion.div
-        initial={{ opacity: 0, y: 24 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
-        className="text-center z-10 px-6 max-w-2xl"
-      >
-        {mounted && showPretestBanner && (
-          <motion.div
-            initial={{ opacity: 0, y: -10 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="mb-6 px-4 py-3 rounded-2xl text-sm"
-            style={{
-              background: "var(--accent-teal-soft)",
-              border: "1px solid rgba(90, 154, 142, 0.35)",
-              color: "var(--accent-teal)",
-            }}
+      <div className="relative z-10 mx-auto flex min-h-screen max-w-6xl flex-col px-5 pb-8 pt-8 md:px-10 md:pt-12">
+        <header className="mb-8 flex items-end justify-between gap-4">
+          <div>
+            <p className="text-[11px] uppercase tracking-[0.28em]" style={{ color: "var(--brass)" }}>
+              A practice room in the browser
+            </p>
+            <h1 className="mt-2 font-display text-5xl leading-none md:text-7xl">Music Lab</h1>
+          </div>
+          <button
+            onClick={() => router.push("/credits")}
+            className="hidden text-xs uppercase tracking-[0.18em] md:block"
+            style={{ color: "var(--text-muted)" }}
           >
-            New here? Discover your Sound Identity with the skill pretest
-          </motion.div>
+            Credits
+          </button>
+        </header>
+
+        {mounted && showPretestBanner && (
+          <p className="mb-6 max-w-xl text-sm" style={{ color: "var(--text-secondary)" }}>
+            First visit: take the short listening pretest so the labs can meet you where you are.
+          </p>
         )}
 
         {mounted && showWeeklyBanner && !showPretestBanner && (
-          <motion.button
-            initial={{ opacity: 0, y: -10 }}
-            animate={{ opacity: 1, y: 0 }}
+          <button
             onClick={() => router.push("/weekly-check")}
-            className="mb-6 w-full px-4 py-3 rounded-2xl text-sm font-medium"
-            style={{
-              background: "var(--accent-amber-soft)",
-              border: "1px solid rgba(232, 184, 74, 0.35)",
-              color: "var(--accent-amber)",
-            }}
+            className="mb-6 max-w-xl text-left text-sm underline underline-offset-4"
+            style={{ color: "var(--brass)" }}
           >
-            Weekly progress check is ready — see how you&apos;ve improved
-          </motion.button>
+            Weekly check is ready. See what changed since last time.
+          </button>
         )}
 
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 0.2, duration: 0.6 }}
-          className="text-sm uppercase tracking-[0.2em] text-[var(--text-muted)] mb-6 font-medium"
-        >
-          {identity ? identity.tagline : "Learn through play"}
-        </motion.div>
+        <div className="grid flex-1 items-center gap-8 lg:grid-cols-[1.15fr_0.85fr]">
+          <div>
+            <p className="max-w-xl font-display text-2xl italic leading-snug md:text-3xl" style={{ color: "var(--paper)" }}>
+              {identity
+                ? `You came back as ${identity.title}. The bench is still warm.`
+                : "Twelve rooms for rhythm, pitch, harmony, and the plain work of listening."}
+            </p>
+            <p className="mt-5 max-w-lg text-base leading-relaxed" style={{ color: "var(--text-secondary)" }}>
+              Real piano samples from a Steinway B. Drum hits, woodblock, and clave from public recordings.
+              Photographs of Mozart, Maelzel’s metronome, and a concert-hall Steinway — credited, not generated.
+            </p>
 
-        <motion.h1
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.3, duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
-          className="text-6xl md:text-8xl font-display font-semibold mb-6 text-[var(--text-primary)] tracking-tight"
-        >
-          Music Lab
-        </motion.h1>
+            {data && data.pretestComplete && (
+              <p className="mt-5 text-sm" style={{ color: "var(--text-muted)" }}>
+                Level {data.level} · {data.streak}-day streak · {data.seasonXP} season XP
+              </p>
+            )}
 
-        <motion.p
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 0.5, duration: 0.6 }}
-          className="text-lg md:text-xl text-[var(--text-secondary)] mb-8 leading-relaxed"
-        >
-          {identity ? (
-            <>
-              You are <span style={{ color: identity.accent }}>{identity.title}</span>.
-              <br />
-              Your studio session is ready.
-            </>
-          ) : (
-            <>
-              Explore sound with your ears and hands.
-              <br />
-              12 interactive labs. Your unique Sound Identity awaits.
-            </>
-          )}
-        </motion.p>
+            <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+              <button
+                onClick={handleStart}
+                className="px-7 py-3 text-sm font-semibold tracking-wide"
+                style={{ background: "var(--paper)", color: "var(--ink)" }}
+              >
+                {showPretestBanner ? "Take the listening pretest" : "Open today’s studio"}
+              </button>
+              <button
+                onClick={() => {
+                  void playClickSound();
+                  router.push("/labs");
+                }}
+                className="border px-7 py-3 text-sm font-semibold tracking-wide"
+                style={{ borderColor: "var(--border-warm)", color: "var(--paper)" }}
+              >
+                Walk through the labs
+              </button>
+            </div>
+          </div>
 
-        {data && data.pretestComplete && (
-          <motion.div
-            initial={{ opacity: 0, scale: 0.9 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ delay: 0.55 }}
-            className="inline-flex items-center gap-3 px-5 py-2 rounded-full mb-8 text-sm"
-            style={{ background: "var(--bg-elevated)", border: "1px solid var(--border-subtle)" }}
-          >
-            <span style={{ color: "var(--accent-teal)" }}>Lv.{data.level}</span>
-            <span className="text-[var(--text-muted)]">•</span>
-            <span style={{ color: "var(--accent-amber)" }} className="flex items-center gap-1">
-              {data.streak}<LabIcon id="flame" size={14} />
-            </span>
-            <span className="text-[var(--text-muted)]">•</span>
-            <span style={{ color: "var(--accent-coral)" }}>{data.seasonXP} season XP</span>
-          </motion.div>
-        )}
+          <div className="grid gap-4">
+            <div className="paper-card overflow-hidden">
+              <BlenderLoop
+                src="/motion/piano-loop.mp4"
+                poster={PHOTOS.cristofori}
+                label="Blender animation of a wooden grand piano with moving keys"
+                className="aspect-[16/10]"
+              />
+              <p className="px-4 py-3 text-xs" style={{ color: "var(--text-muted)" }}>
+                Modeled and rendered in Blender for this site. Keys press through a short phrase.
+              </p>
+            </div>
 
-        <div className="flex flex-col sm:flex-row gap-4 justify-center mb-10">
-          <motion.button
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.65, duration: 0.6 }}
-            whileHover={{ scale: 1.03, boxShadow: "0 8px 32px rgba(90, 154, 142, 0.45)" }}
-            whileTap={{ scale: 0.97 }}
-            onClick={handleStart}
-            className="px-12 py-4 rounded-full text-lg font-semibold text-white transition-all duration-300 animate-glow-pulse studio-enter-btn"
-            style={{
-              background: `linear-gradient(135deg, var(--accent-teal) 0%, #4a8578 100%)`,
-              boxShadow: "0 4px 24px rgba(90, 154, 142, 0.35)",
-            }}
-          >
-            {showPretestBanner ? "Discover Your Sound Identity" : "Start Studio Session"}
-          </motion.button>
-          <motion.button
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.75, duration: 0.6 }}
-            whileHover={{ scale: 1.03 }}
-            whileTap={{ scale: 0.97 }}
-            onClick={() => {
-              void playClickSound();
-              router.push("/labs");
-            }}
-            className="px-12 py-4 rounded-full text-lg font-semibold transition-all duration-300 border"
-            style={{
-              background: "var(--bg-elevated)",
-              borderColor: "var(--border-warm)",
-              color: "var(--text-secondary)",
-            }}
-          >
-            Explore Labs
-          </motion.button>
+            <div className="grid grid-cols-3 gap-3">
+              <figure className="paper-card overflow-hidden">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={PHOTOS.mozartKrafft} alt="Barbara Krafft’s 1819 portrait of Wolfgang Amadeus Mozart" className="aspect-[4/5] w-full object-cover object-top" />
+                <figcaption className="px-2 py-2 text-[10px]" style={{ color: "var(--text-muted)" }}>
+                  Mozart, Krafft, 1819
+                </figcaption>
+              </figure>
+              <figure className="paper-card overflow-hidden">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={PHOTOS.mozartLange} alt="Joseph Lange’s unfinished portrait of Mozart" className="aspect-[4/5] w-full object-cover" />
+                <figcaption className="px-2 py-2 text-[10px]" style={{ color: "var(--text-muted)" }}>
+                  Lange, unfinished, 1782
+                </figcaption>
+              </figure>
+              <figure className="paper-card overflow-hidden">
+                <BlenderLoop
+                  src="/motion/metro-loop.mp4"
+                  poster={PHOTOS.metronome}
+                  label="Blender animation of a wooden metronome with a swinging pendulum"
+                  className="aspect-[4/5]"
+                />
+                <figcaption className="px-2 py-2 text-[10px]" style={{ color: "var(--text-muted)" }}>
+                  Blender metronome
+                </figcaption>
+              </figure>
+            </div>
+          </div>
         </div>
 
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 0.9, duration: 0.6 }}
-          className="flex gap-3 justify-center flex-wrap"
-        >
-          {[
-            { label: "Studio", path: "/studio", style: "teal" as const },
-            { label: "Pretest", path: "/assessment", style: "amber" as const },
-            { label: "Progress", path: "/progress", style: "coral" as const },
-          ].map((btn) => (
-            <motion.button
-              key={btn.path}
-              whileHover={{ scale: 1.05, y: -2 }}
-              whileTap={{ scale: 0.95 }}
-              onClick={() => {
-                void playClickSound();
-                router.push(btn.path);
-              }}
-              className="px-5 py-2.5 rounded-full text-sm font-medium transition-colors"
-              style={{
-                background:
-                  btn.style === "teal"
-                    ? "var(--accent-teal-soft)"
-                    : btn.style === "amber"
-                      ? "var(--accent-amber-soft)"
-                      : "var(--accent-coral-soft)",
-                color:
-                  btn.style === "teal"
-                    ? "var(--accent-teal)"
-                    : btn.style === "amber"
-                      ? "var(--accent-amber)"
-                      : "var(--accent-coral)",
-                border: "1px solid var(--border-subtle)",
-              }}
-            >
-              {btn.label}
-            </motion.button>
-          ))}
-        </motion.div>
-      </motion.div>
+        <SiteFooter />
+      </div>
     </div>
   );
 }

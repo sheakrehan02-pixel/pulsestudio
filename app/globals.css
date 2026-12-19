@@ -1,27 +1,27 @@
-@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;0,700;1,400&family=DM+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap');
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 :root {
-  /* Nature-inspired triadic palette: sky/water, flower petal, honey/center */
-  --bg-deep: #14191a;
-  --bg-surface: #1c2426;
-  --bg-elevated: #243035;
-  --accent-teal: #5a9a8e;
-  --accent-teal-soft: rgba(90, 154, 142, 0.2);
-  --accent-coral: #d4856a;
-  --accent-coral-soft: rgba(212, 133, 106, 0.25);
-  --accent-amber: #e8b84a;
-  --accent-amber-soft: rgba(232, 184, 74, 0.2);
-  --text-primary: #f4ede6;
-  --text-secondary: #c4b8ad;
-  --text-muted: #8a8278;
-  --border-subtle: rgba(196, 184, 173, 0.12);
-  --border-warm: rgba(212, 133, 106, 0.25);
-  --font-display: 'Cormorant Garamond', Georgia, serif;
-  --font-body: 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  --bg-deep: #16110e;
+  --bg-surface: #221a15;
+  --bg-elevated: #2c221b;
+  --paper: #f3eadc;
+  --ink: #1b140f;
+  --brass: #c4a46a;
+  --accent-teal: #c4a46a;
+  --accent-teal-soft: rgba(196, 164, 106, 0.16);
+  --accent-coral: #b85a45;
+  --accent-coral-soft: rgba(184, 90, 69, 0.18);
+  --accent-amber: #d7b06a;
+  --accent-amber-soft: rgba(215, 176, 106, 0.16);
+  --text-primary: #f3eadc;
+  --text-secondary: #d8cbb8;
+  --text-muted: #a89884;
+  --border-subtle: rgba(243, 234, 220, 0.12);
+  --border-warm: rgba(196, 164, 106, 0.28);
+  --font-display: 'Newsreader', Georgia, serif;
+  --font-body: 'Source Sans 3', 'Helvetica Neue', sans-serif;
 }
 
 * {
@@ -54,15 +54,13 @@ html {
   height: 100%;
 }
 
-/* App-like safe area support */
 .safe-area-inset-bottom {
   padding-bottom: env(safe-area-inset-bottom);
 }
 
-/* Custom scrollbar - warm, organic */
 ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 8px;
+  height: 8px;
 }
 
 ::-webkit-scrollbar-track {
@@ -70,98 +68,38 @@ html {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: var(--accent-teal);
-  border-radius: 3px;
-  opacity: 0.5;
+  background: #6d5844;
 }
 
-::-webkit-scrollbar-thumb:hover {
-  background: var(--accent-coral);
-}
-
-/* Better touch targets on mobile */
 .touch-manipulation {
   touch-action: manipulation;
 }
 
-/* Organic text styling */
 .font-display {
   font-family: var(--font-display);
 }
 
-/* Animations */
-@keyframes glow-pulse {
-  0%, 100% { box-shadow: 0 4px 24px rgba(90, 154, 142, 0.35); }
-  50% { box-shadow: 0 4px 40px rgba(90, 154, 142, 0.55); }
+.paper-grain {
+  background-image:
+    radial-gradient(rgba(255,255,255,0.05) 0.6px, transparent 0.6px),
+    radial-gradient(rgba(0,0,0,0.12) 0.5px, transparent 0.5px);
+  background-size: 3px 3px, 5px 5px;
+  background-position: 0 0, 1px 2px;
+  mix-blend-mode: overlay;
 }
 
-.animate-glow-pulse {
-  animation: glow-pulse 3s ease-in-out infinite;
+.paper-card {
+  background: linear-gradient(180deg, rgba(44, 34, 27, 0.92), rgba(28, 21, 16, 0.94));
+  border: 1px solid var(--border-subtle);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.28);
 }
 
-.lab-card-shine::after {
-  content: "";
-  position: absolute;
-  top: -50%;
-  left: -50%;
-  width: 200%;
-  height: 200%;
-  background: linear-gradient(
-    to bottom right,
-    rgba(255, 255, 255, 0) 0%,
-    rgba(255, 255, 255, 0.06) 50%,
-    rgba(255, 255, 255, 0) 100%
-  );
-  transform: rotate(30deg);
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity 0.3s;
-}
-
-.lab-card-shine:hover::after {
-  opacity: 1;
-}
-
-/* Studio Session premium animations */
-@keyframes waveform-dance {
-  0%, 100% { transform: scaleY(0.3); }
-  50% { transform: scaleY(1); }
-}
-
-@keyframes studio-shimmer {
-  0% { background-position: -200% center; }
-  100% { background-position: 200% center; }
-}
-
-@keyframes milestone-glow {
-  0%, 100% { filter: drop-shadow(0 0 8px rgba(90, 154, 142, 0.4)); }
-  50% { filter: drop-shadow(0 0 24px rgba(90, 154, 142, 0.8)); }
-}
-
-.studio-enter-btn {
-  background-size: 200% auto;
-  animation: studio-shimmer 4s linear infinite;
-}
-
-.milestone-glow {
-  animation: milestone-glow 2s ease-in-out infinite;
-}
-
-@keyframes float-up {
-  0% { transform: translateY(0) rotate(0deg); opacity: 0; }
-  10% { opacity: 1; }
-  90% { opacity: 1; }
-  100% { transform: translateY(-100vh) rotate(360deg); opacity: 0; }
-}
-
-.sound-particle {
-  animation: float-up 8s linear infinite;
+.rule {
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--brass), transparent);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .animate-glow-pulse {
-    animation: none;
-  }
   * {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;

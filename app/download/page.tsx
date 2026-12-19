@@ -177,37 +177,21 @@ export default function DownloadPage() {
             }}
           >
             <h2
-              className="text-xl font-semibold mb-2 flex items-center gap-2 font-display"
+              className="text-xl font-semibold mb-2 font-display"
               style={{ color: "var(--text-primary)" }}
             >
-              Download for Android
+              Credits and sources
             </h2>
-            <p
-              className="text-sm mb-4"
-              style={{ color: "var(--text-secondary)" }}
-            >
-              Get the Android APK for offline use.
+            <p className="text-sm mb-4" style={{ color: "var(--text-secondary)" }}>
+              Photographs, the Mozart manuscript, and recorded instruments are listed with licenses.
             </p>
-            <a
-              href="/downloads/MusicLab.apk"
-              download="MusicLab.apk"
-              onClick={() => void playClickSound()}
-              className="block w-full py-4 font-semibold rounded-xl text-center transition-colors"
-              style={{
-                background: "var(--accent-coral-soft)",
-                border: "1px solid var(--border-warm)",
-                color: "var(--accent-coral)",
-              }}
+            <button
+              onClick={() => router.push("/credits")}
+              className="block w-full py-4 font-semibold text-center"
+              style={{ background: "var(--paper)", color: "var(--ink)" }}
             >
-              Download APK
-            </a>
-            <p
-              className="text-xs mt-2"
-              style={{ color: "var(--text-muted)" }}
-            >
-              If the link doesn&apos;t work, the APK may not be built yet. Use
-              &quot;Add to Home Screen&quot; instead.
-            </p>
+              Open credits
+            </button>
           </motion.div>
         </div>
 

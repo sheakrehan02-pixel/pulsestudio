@@ -34,3 +34,9 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
+# source sample dumps and blender frame sequences
+/public/samples/piano-aiff/
+/public/samples/raw/
+/public/motion/piano-frames/
+/public/motion/metro-frames/
+

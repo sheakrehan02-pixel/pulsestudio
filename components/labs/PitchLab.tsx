@@ -108,7 +108,7 @@ export default function PitchLab({ lab }: PitchLabProps) {
     <div
       className="min-h-screen flex flex-col items-center justify-center p-4 pb-24 transition-colors duration-300"
       style={{
-        background: `linear-gradient(180deg, hsl(${hue} 30% 6%) 0%, hsl(${hue} 25% 4%) 100%)`,
+        background: "transparent",
       }}
     >
       <div className="w-full max-w-lg space-y-6">

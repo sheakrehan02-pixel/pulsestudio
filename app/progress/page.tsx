@@ -15,7 +15,8 @@ import {
 import { LABS } from "@/lib/labs";
 import { LabIcon } from "@/components/icons";
 import SkillRadar from "@/components/SkillRadar";
-import AmbientBackground from "@/components/AmbientBackground";
+import PhotoBackdrop from "@/components/PhotoBackdrop";
+import { PHOTOS } from "@/lib/media";
 import SeasonJourney from "@/components/SeasonJourney";
 import SoundIdentityCard from "@/components/SoundIdentityCard";
 import { DOMAIN_LABELS, getWeakestDomains, getSkillLevelLabel } from "@/lib/assessment";
@@ -71,7 +72,7 @@ export default function ProgressPage() {
 
   return (
     <div className="min-h-screen flex flex-col pb-24 relative" style={{ background: "var(--bg-deep)" }}>
-      <AmbientBackground variant="subtle" />
+      <PhotoBackdrop src={PHOTOS.mozartAutograph} dim={0.8} />
 
       {/* Hero Section */}
       <motion.div
