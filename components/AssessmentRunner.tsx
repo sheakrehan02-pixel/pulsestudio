@@ -20,6 +20,7 @@ import {
   getPlaybackGeneration,
   waitForAudio,
 } from "@/lib/audio";
+import { tapProps } from "@/lib/tapProps";
 
 interface AssessmentRunnerProps {
   questions: AssessmentQuestion[];
@@ -202,7 +203,7 @@ export default function AssessmentRunner({
   };
 
   const handleRhythmTap = () => {
-    const now = Date.now();
+    const now = performance.now();
     const taps = [...rhythmTaps, now];
     setRhythmTaps(taps);
     void playClickSound(700, 0.05);
@@ -214,7 +215,7 @@ export default function AssessmentRunner({
       for (let i = 1; i < taps.length; i++) intervals.push(taps[i]! - taps[i - 1]!);
       const avg = intervals.reduce((a, b) => a + b, 0) / intervals.length;
       const accuracy = Math.max(0, 1 - Math.abs(avg - targetInterval) / targetInterval);
-      const correct = accuracy > 0.7;
+      const correct = accuracy > 0.9;
       correct ? void playSuccessSound() : void playErrorSound();
       setFeedback(correct ? "Great timing!" : "Keep practicing rhythm!");
       setTimeout(() => advance({ correct, accuracy }), 900);
@@ -299,7 +300,7 @@ export default function AssessmentRunner({
                   ▶ Hear the beat first
                 </motion.button>
                 <motion.button
-                  onClick={handleRhythmTap}
+                  {...tapProps(handleRhythmTap)}
                   whileTap={{ scale: 0.92 }}
                   className="w-full py-8 rounded-2xl text-2xl font-bold text-white"
                   style={{ background: "var(--ink)", color: "var(--paper)" }}

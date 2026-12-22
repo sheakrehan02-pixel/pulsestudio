@@ -34,9 +34,20 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000).
 
+```bash
+npm test        # rhythm scoring rules
+npm run build
+```
+
+Recent changes are in [CHANGELOG.md](./CHANGELOG.md).
+
 ## Credits
 
 Photographs, manuscript, samples, and licenses are listed in [CREDITS.md](./CREDITS.md) and on the in-app `/credits` page.
+
+## How timing works
+
+Clicks are scheduled ahead on the Web Audio clock. Each tap is read on press, corrected for reported output delay, and compared with the nearest beat: within 40 ms is on the beat, within 90 ms is close. Bluetooth headphones can add delay the browser does not report, so wired sound or speakers give fairer numbers.
 
 ## Limits
 

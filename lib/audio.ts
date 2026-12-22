@@ -238,7 +238,7 @@ function nearestNote(frequency: number, notes: { name: string; midi: number }[])
 function playBuffer(
   ctx: AudioContext,
   buffer: AudioBuffer,
-  options: { rate?: number; gain?: number; duration?: number } = {}
+  options: { rate?: number; gain?: number; duration?: number; when?: number } = {}
 ) {
   const source = ctx.createBufferSource();
   const gainNode = ctx.createGain();
@@ -247,7 +247,7 @@ function playBuffer(
   source.connect(gainNode);
   gainNode.connect(destination());
 
-  const now = ctx.currentTime;
+  const now = Math.max(ctx.currentTime, options.when ?? 0);
   const peak = options.gain ?? 0.9;
   const natural = buffer.duration / (options.rate ?? 1);
   const duration = Math.min(options.duration ?? natural, natural);
@@ -314,6 +314,26 @@ export async function playClickSound(frequency: number = 800, duration: number =
   }
   playBuffer(ctx, buffer, { gain: 0.9, duration: Math.max(duration, buffer.duration) });
   lastPlay = `click:${key}`;
+}
+
+/** Current audio-clock time, corrected for the delay before sound reaches the speaker. */
+export function heardTime(): number {
+  const ctx = getContext();
+  return ctx.currentTime - (ctx.outputLatency || ctx.baseLatency || 0);
+}
+
+export async function loadClicks(): Promise<AudioContext> {
+  const ctx = await unlockAudio();
+  await Promise.all(
+    ["woodblock", "clave"].map((key) => loadOne(ctx, percBuffers, key, `/samples/percussion/${key}.mp3`))
+  );
+  return ctx;
+}
+
+/** Queue a click at an exact audio-clock time. Call loadClicks() first. */
+export function scheduleClick(when: number, sound: "woodblock" | "clave" = "clave", gain = 0.9): void {
+  const buffer = percBuffers.get(sound);
+  if (buffer) playBuffer(getContext(), buffer, { when, gain });
 }
 
 export async function playPianoNote(frequency: number, duration: number = 0.8) {

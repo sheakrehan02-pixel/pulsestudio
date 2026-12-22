@@ -57,7 +57,7 @@ export default function PitchLab({ lab }: PitchLabProps) {
         return n;
       }), 280);
 
-      if (mode === "find" && targetNote) {
+      if (mode === "find" && targetNote && found !== true) {
         const key = PIANO_KEYS.find((k) => k.note === note);
         if (key && Math.abs(key.frequency - targetNote.frequency) < 1) {
           setFound(true);
@@ -73,7 +73,7 @@ export default function PitchLab({ lab }: PitchLabProps) {
         }
       }
     },
-    [recordActivity, mode, targetNote]
+    [recordActivity, mode, targetNote, found]
   );
 
   const startFindMode = useCallback(() => {
@@ -157,7 +157,7 @@ export default function PitchLab({ lab }: PitchLabProps) {
               border: "1px solid var(--border-subtle)",
             }}
           >
-            <span style={{ color: "var(--text-secondary)" }}>Listen, then find:</span>
+            <span style={{ color: "var(--text-secondary)" }}>Which key did you hear?</span>
             <AnimatePresence mode="wait">
               {found === true ? (
                 <motion.span
@@ -167,7 +167,7 @@ export default function PitchLab({ lab }: PitchLabProps) {
                   className="font-bold"
                   style={{ color: "var(--accent-teal)" }}
                 >
-                  ✓ Correct!
+                  ✓ {targetNote.note}
                 </motion.span>
               ) : found === false ? (
                 <motion.span
@@ -186,7 +186,7 @@ export default function PitchLab({ lab }: PitchLabProps) {
                   className="text-2xl font-mono font-bold"
                   style={{ color: "var(--accent-coral)" }}
                 >
-                  {targetNote.note}
+                  ?
                 </motion.span>
               )}
             </AnimatePresence>

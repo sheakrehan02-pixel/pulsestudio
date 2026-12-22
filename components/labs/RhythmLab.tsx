@@ -1,312 +1,351 @@
 "use client";
 
-import { useState, useEffect, useCallback, useRef } from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import { playClickSound, playSuccessSound, playErrorSound } from "@/lib/audio";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { motion } from "framer-motion";
+import { heardTime, loadClicks, playClickSound, scheduleClick, stopAllAudio } from "@/lib/audio";
 import { useLabActivity } from "@/components/LabSessionContext";
+import { tapProps } from "@/lib/tapProps";
+import { judgeTap, scorePattern, summarizeOffsets, type PatternScore, type TapJudgement } from "@/lib/timing";
 import type { Lab } from "@/lib/labs";
 
 type Mode = "free" | "copy";
-type Accuracy = "perfect" | "close" | "off" | null;
+type Phase = "idle" | "count" | "listen" | "play" | "result";
 
 interface RhythmLabProps {
   lab: Lab;
 }
 
-// Rhythms: 1 = hit, 0 = rest. 4 beats per bar, 8 subdivisions = 32 slots.
-const RHYTHM_PATTERNS: { name: string; pattern: number[] }[] = [
-  { name: "Four on the Floor", pattern: [1,0,0,0, 1,0,0,0, 1,0,0,0, 1,0,0,0] },
-  { name: "Eighth Notes", pattern: [1,1,1,1, 1,1,1,1, 1,1,1,1, 1,1,1,1] },
-  { name: "Syncopation", pattern: [1,0,0,1, 0,1,0,0, 1,0,1,0, 0,0,1,0] },
-  { name: "Hip-Hop", pattern: [1,0,1,0, 0,1,0,1, 1,0,0,1, 0,1,1,0] },
+// One bar of four beats, split into sixteenths. 1 = hit, 0 = rest.
+const PATTERNS: { name: string; pattern: number[] }[] = [
+  { name: "Four on the Floor", pattern: [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0] },
+  { name: "Eighth Notes", pattern: [1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0] },
+  { name: "Syncopation", pattern: [1, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0, 0, 1, 0] },
+  { name: "Hip-Hop", pattern: [1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0, 0, 0] },
 ];
+
+const LOOKAHEAD = 0.15; // seconds of clicks queued ahead of time
+const KEEP = 24; // taps used for the running summary
+
+const PHASE_TEXT: Record<Phase, string> = {
+  idle: "",
+  count: "Get ready",
+  listen: "Listen",
+  play: "Your turn",
+  result: "",
+};
+
+function describe(offsetMs: number): string {
+  const ms = Math.round(Math.abs(offsetMs));
+  if (ms <= 5) return "right on it";
+  return `${ms} ms ${offsetMs < 0 ? "early" : "late"}`;
+}
 
 export default function RhythmLab({ lab }: RhythmLabProps) {
   const recordActivity = useLabActivity();
   const [mode, setMode] = useState<Mode>("free");
-  const [isActive, setIsActive] = useState(false);
-  const [bpm, setBpm] = useState(100);
-  const [taps, setTaps] = useState<number[]>([]);
-  const [accuracy, setAccuracy] = useState<Accuracy>(null);
-  const [streak, setStreak] = useState(0);
-  const [pulseScale, setPulseScale] = useState(1);
-  const [particles, setParticles] = useState<{ id: number }[]>([]);
-  const [copyPattern, setCopyPattern] = useState<number[] | null>(null);
-  const [copyIndex, setCopyIndex] = useState(0);
-  const [copyUserInput, setCopyUserInput] = useState<number[]>([]);
-  const metronomeRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const lastBeatRef = useRef(0);
-  const beatIntervalMs = (60 / bpm) * 1000;
-  const particleIdRef = useRef(0);
+  const [bpm, setBpm] = useState(90);
+  const [running, setRunning] = useState(false);
+  const [beat, setBeat] = useState(-1);
+  const [last, setLast] = useState<TapJudgement | null>(null);
+  const [offsets, setOffsets] = useState<number[]>([]);
+  const [choice, setChoice] = useState(0);
+  const [phase, setPhase] = useState<Phase>("idle");
+  const [score, setScore] = useState<PatternScore | null>(null);
 
-  const addParticle = useCallback(() => {
-    const id = ++particleIdRef.current;
-    setParticles((p) => [...p.slice(-12), { id }]);
-    setTimeout(() => setParticles((p) => p.filter((pt) => pt.id !== id)), 600);
+  const interval = 60 / bpm;
+  const start = useRef(0);
+  const timer = useRef<ReturnType<typeof setInterval> | null>(null);
+  const session = useRef(0);
+  const barTaps = useRef<number[]>([]);
+  const phaseRef = useRef<Phase>("idle");
+
+  const stop = useCallback(() => {
+    session.current += 1;
+    if (timer.current) clearInterval(timer.current);
+    timer.current = null;
+    stopAllAudio();
+    phaseRef.current = "idle";
+    setPhase("idle");
+    setRunning(false);
+    setBeat(-1);
   }, []);
 
-  const startMetronome = useCallback(() => {
-    if (metronomeRef.current) clearInterval(metronomeRef.current);
-    lastBeatRef.current = Date.now();
-    void playClickSound(900, 0.08);
-    setPulseScale(1.15);
-    metronomeRef.current = setInterval(() => {
-      lastBeatRef.current = Date.now();
-      void playClickSound(900, 0.08);
-      setPulseScale(1.15);
-    }, beatIntervalMs);
-  }, [bpm, beatIntervalMs]);
+  useEffect(() => stop, [stop]);
 
-  const stopMetronome = useCallback(() => {
-    if (metronomeRef.current) {
-      clearInterval(metronomeRef.current);
-      metronomeRef.current = null;
-    }
-  }, []);
+  /** Load samples, then pick a start time slightly in the future. Null if stopped meanwhile. */
+  const begin = useCallback(async () => {
+    stop();
+    const id = session.current;
+    const ctx = await loadClicks();
+    if (id !== session.current) return null;
+    start.current = ctx.currentTime + 0.25;
+    setRunning(true);
+    return ctx;
+  }, [stop]);
 
-  useEffect(() => {
-    if (isActive) {
-      startMetronome();
-      return stopMetronome;
-    }
-  }, [bpm, isActive, startMetronome, stopMetronome]);
+  const startFree = useCallback(async () => {
+    setLast(null);
+    setOffsets([]);
+    const ctx = await begin();
+    if (!ctx) return;
+    let queued = 0;
+    timer.current = setInterval(() => {
+      while (start.current + queued * interval < ctx.currentTime + LOOKAHEAD) {
+        const when = start.current + queued * interval;
+        // A background tab pauses timers. Skip missed beats instead of playing them in a burst.
+        if (when > ctx.currentTime - 0.02) scheduleClick(when, queued % 4 === 0 ? "clave" : "woodblock");
+        queued += 1;
+      }
+      setBeat(Math.floor((heardTime() - start.current) / interval));
+    }, 25);
+  }, [begin, interval]);
 
-  useEffect(() => {
-    if (pulseScale > 1) {
-      const t = setTimeout(() => setPulseScale(1), 100);
-      return () => clearTimeout(t);
-    }
-  }, [pulseScale]);
-
-  const evaluateTap = useCallback(() => {
-    const now = Date.now();
-    const elapsed = Math.abs(now - lastBeatRef.current);
-    const tol = beatIntervalMs * 0.25;
-    if (elapsed < tol) {
-      setAccuracy("perfect");
-      setStreak((s) => s + 1);
-      void playSuccessSound();
-      return "perfect";
-    }
-    if (elapsed < tol * 2) {
-      setAccuracy("close");
-      setStreak(0);
-      void playClickSound(600, 0.08);
-      return "close";
-    }
-    setAccuracy("off");
-    setStreak(0);
-    void playErrorSound();
-    return "off";
-  }, [beatIntervalMs]);
+  const startCopy = useCallback(
+    async (index: number) => {
+      setChoice(index);
+      setScore(null);
+      const ctx = await begin();
+      if (!ctx) return;
+      const { pattern } = PATTERNS[index]!;
+      const step = interval / 4;
+      const bar = interval * 4;
+      barTaps.current = [];
+      for (let i = 0; i < 12; i++) scheduleClick(start.current + i * interval, "woodblock", 0.35);
+      pattern.forEach((on, i) => {
+        if (on) scheduleClick(start.current + bar + i * step, "clave");
+      });
+      timer.current = setInterval(() => {
+        const t = heardTime() - start.current;
+        const grace = Math.min(0.12, step * 0.6);
+        const next: Phase = t < bar ? "count" : t < 2 * bar - grace ? "listen" : t < 3 * bar ? "play" : "result";
+        setBeat(Math.floor(t / interval));
+        if (next !== phaseRef.current) {
+          phaseRef.current = next;
+          setPhase(next);
+        }
+        if (next === "result") {
+          if (timer.current) clearInterval(timer.current);
+          timer.current = null;
+          setScore(scorePattern(pattern, barTaps.current, start.current + 2 * bar, step));
+          setRunning(false);
+          setBeat(-1);
+        }
+      }, 20);
+    },
+    [begin, interval]
+  );
 
   const handleTap = useCallback(() => {
-    if (!isActive) {
-      setMode("free");
-      setCopyPattern(null);
-      setCopyUserInput([]);
-      setCopyIndex(0);
-      startMetronome();
-      setIsActive(true);
-      setTaps([]);
-      setStreak(0);
+    const now = heardTime();
+    if (!running) {
+      void (mode === "free" ? startFree() : startCopy(choice));
       return;
     }
-
-    if (mode === "copy" && copyPattern) {
-      const res = evaluateTap();
-      setCopyUserInput((u) => [...u, copyPattern[copyIndex] ?? 0]);
-      setCopyIndex((i) => Math.min(i + 1, copyPattern.length - 1));
-      if (res === "perfect") addParticle();
+    if (mode === "copy") {
+      if (phaseRef.current !== "play") return;
+      barTaps.current.push(now);
+      void playClickSound(900, 0.05);
       recordActivity?.(1);
-      setTimeout(() => setAccuracy(null), 400);
       return;
     }
-
-    const res = evaluateTap();
-    setTaps((t) => [...t, Date.now()]);
-    if (res === "perfect") addParticle();
+    const result = judgeTap(now, start.current, interval);
+    setLast(result);
+    setOffsets((o) => [...o.slice(-(KEEP - 1)), result.offsetMs]);
     recordActivity?.(1);
-    setTimeout(() => setAccuracy(null), 400);
-  }, [isActive, mode, copyPattern, copyIndex, evaluateTap, addParticle, recordActivity, startMetronome]);
-
-  const startCopyMode = (pattern: number[]) => {
-    setMode("copy");
-    setCopyPattern(pattern);
-    setCopyIndex(0);
-    setCopyUserInput([]);
-    if (!isActive) {
-      setIsActive(true);
-      startMetronome();
-    }
-  };
+  }, [running, mode, choice, interval, startFree, startCopy, recordActivity]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.code === "Space") {
-        e.preventDefault();
-        handleTap();
-      }
+      if (e.code !== "Space" || e.repeat) return;
+      e.preventDefault();
+      handleTap();
+    };
+    // Browsers "click" a focused button when Space is released, so swallow that too.
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (e.code === "Space") e.preventDefault();
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener("keyup", onKeyUp);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("keyup", onKeyUp);
+    };
   }, [handleTap]);
 
+  const changeBpm = (delta: number) => {
+    stop();
+    setScore(null);
+    setBpm((b) => Math.min(160, Math.max(50, b + delta)));
+  };
+
+  const changeMode = (next: Mode) => {
+    stop();
+    setScore(null);
+    setLast(null);
+    setOffsets([]);
+    setMode(next);
+  };
+
+  const summary = summarizeOffsets(offsets);
+  const pattern = PATTERNS[choice]!.pattern;
+  const tone =
+    last?.grade === "perfect" ? "var(--accent-teal)" : last?.grade === "close" ? "var(--accent-amber)" : "var(--accent-coral)";
+  const padLabel = !running ? (mode === "free" ? "Start" : score ? "Again" : "Start") : mode === "free" ? "Tap" : PHASE_TEXT[phase];
+
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center p-4 pb-24 relative overflow-hidden">
-      {/* Floating particles */}
-      <div className="absolute inset-0 pointer-events-none overflow-hidden flex items-center justify-center">
-        <AnimatePresence>
-          {particles.map(({ id }) => (
-            <motion.div
-              key={id}
-              initial={{ scale: 0.5, opacity: 1 }}
-              animate={{ scale: 3, opacity: 0 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.6 }}
-              className="absolute w-4 h-4 rounded-full"
-              style={{ background: "var(--accent-teal)" }}
-            />
-          ))}
-        </AnimatePresence>
-      </div>
+    <div className="min-h-screen flex flex-col items-center justify-center p-4 pb-24">
+      <div className="max-w-lg w-full space-y-6">
+        <div className="text-center">
+          <h1 className="text-3xl md:text-4xl font-display font-semibold text-[var(--text-primary)]">{lab.name}</h1>
+          <p className="text-sm mt-1" style={{ color: "var(--text-muted)" }}>
+            {lab.description}
+          </p>
+        </div>
 
-      <div className="max-w-lg w-full space-y-6 relative z-10">
-        <motion.div
-          initial={{ opacity: 0, y: -20 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="text-center"
-        >
-          <h1 className="text-3xl md:text-4xl font-display font-semibold text-[var(--text-primary)]">
-            {lab.name}
-          </h1>
-          <p className="text-sm mt-1" style={{ color: "var(--text-muted)" }}>{lab.description}</p>
-        </motion.div>
-
-        {/* Mode toggle */}
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          className="flex gap-2 p-1 rounded-xl"
-          style={{ background: "var(--bg-elevated)" }}
-        >
+        <div className="flex gap-2 p-1 rounded-xl" style={{ background: "var(--bg-elevated)" }}>
           {(["free", "copy"] as const).map((m) => (
             <button
               key={m}
-              onClick={() => {
-                setMode(m);
-                if (m === "free") setCopyPattern(null);
-              }}
-              className="flex-1 py-2 rounded-lg text-sm font-medium transition-all"
-              style={mode === m ? { background: "var(--accent-teal-soft)", color: "var(--accent-teal)" } : { color: "var(--text-muted)" }}
+              onClick={() => changeMode(m)}
+              aria-pressed={mode === m}
+              className="flex-1 py-2 rounded-lg text-sm font-medium transition-colors"
+              style={
+                mode === m
+                  ? { background: "var(--accent-teal-soft)", color: "var(--accent-teal)" }
+                  : { color: "var(--text-muted)" }
+              }
             >
-              {m === "free" ? "Free Tap" : "Copy Rhythm"}
+              {m === "free" ? "Keep the beat" : "Copy a rhythm"}
             </button>
           ))}
-        </motion.div>
-
-        {mode === "copy" && (
-          <motion.div
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: "auto" }}
-            className="flex flex-wrap gap-2"
-          >
-            {RHYTHM_PATTERNS.map(({ name, pattern }) => (
-              <motion.button
-                key={name}
-                onClick={() => startCopyMode(pattern)}
-                whileHover={{ scale: 1.05 }}
-                whileTap={{ scale: 0.95 }}
-                className="px-3 py-2 rounded-lg text-xs transition-colors"
-                style={{ background: "var(--bg-surface)", color: "var(--text-secondary)" }}
-              >
-                {name}
-              </motion.button>
-            ))}
-          </motion.div>
-        )}
-
-        {/* Pulse visualization */}
-        <motion.div
-          className="relative aspect-square max-w-[280px] mx-auto"
-          animate={{ scale: pulseScale }}
-          transition={{ type: "spring", stiffness: 400, damping: 20 }}
-        >
-          {[1, 2, 3, 4].map((r) => (
-            <motion.div
-              key={r}
-              className="absolute inset-0 rounded-full border-2"
-              style={{ borderColor: "rgba(90, 154, 142, 0.35)", padding: `${r * 12}%` }}
-              animate={
-                isActive
-                  ? {
-                      scale: [1, 1.02, 1],
-                      opacity: [0.3, 0.6, 0.3],
-                    }
-                  : {}
-              }
-              transition={{ duration: beatIntervalMs / 1000, repeat: Infinity, ease: "easeInOut" }}
-            />
-          ))}
-          <motion.button
-            onClick={handleTap}
-            whileHover={{ scale: 1.02 }}
-            whileTap={{ scale: 0.96 }}
-            className="absolute inset-[20%] rounded-full flex flex-col items-center justify-center font-bold text-lg transition-colors"
-            style={
-              accuracy === "perfect"
-                ? { background: "var(--accent-teal)", opacity: 0.9 }
-                : accuracy === "close"
-                  ? { background: "var(--accent-amber)", opacity: 0.9 }
-                  : accuracy === "off"
-                    ? { background: "var(--accent-coral)", opacity: 0.7 }
-                    : { background: "var(--ink)", color: "var(--paper)" }
-            }
-          >
-            {isActive ? "TAP" : "START"}
-            {streak >= 3 && (
-              <motion.span
-                initial={{ scale: 0 }}
-                animate={{ scale: 1 }}
-                className="text-xs mt-1"
-              >
-                {streak}× combo!
-              </motion.span>
-            )}
-          </motion.button>
-        </motion.div>
-
-        {/* BPM */}
-        <div className="flex items-center justify-center gap-3">
-          <motion.button
-            onClick={(e) => {
-              e.stopPropagation();
-              void playClickSound(500, 0.03);
-              setBpm((b) => Math.max(60, b - 10));
-            }}
-            className="w-10 h-10 rounded-full flex items-center justify-center text-xl"
-            style={{ background: "var(--bg-elevated)" }}
-          >
-            −
-          </motion.button>
-          <span className="text-2xl font-mono tabular-nums w-16 text-center" style={{ color: "var(--accent-teal)" }}>{bpm}</span>
-          <motion.button
-            onClick={(e) => {
-              e.stopPropagation();
-              void playClickSound(500, 0.03);
-              setBpm((b) => Math.min(180, b + 10));
-            }}
-            className="w-10 h-10 rounded-full flex items-center justify-center text-xl"
-            style={{ background: "var(--bg-elevated)" }}
-          >
-            +
-          </motion.button>
-          <span className="text-sm" style={{ color: "var(--text-muted)" }}>BPM</span>
         </div>
 
-        <p className="text-center text-xs" style={{ color: "var(--text-muted)" }}>
-          Space to tap · {taps.length} taps
-        </p>
+        {mode === "copy" && (
+          <div className="flex flex-wrap gap-2 justify-center">
+            {PATTERNS.map(({ name }, i) => (
+              <button
+                key={name}
+                onClick={() => void startCopy(i)}
+                aria-pressed={choice === i}
+                className="px-3 py-2 rounded-lg text-xs"
+                style={{
+                  background: choice === i ? "var(--accent-teal-soft)" : "var(--bg-surface)",
+                  color: choice === i ? "var(--accent-teal)" : "var(--text-secondary)",
+                }}
+              >
+                {name}
+              </button>
+            ))}
+          </div>
+        )}
+
+        <motion.button
+          {...tapProps(handleTap)}
+          whileTap={{ scale: 0.97 }}
+          className="mx-auto w-52 h-52 rounded-full flex items-center justify-center text-xl font-semibold select-none"
+          style={{ background: "var(--ink)", color: "var(--paper)", touchAction: "manipulation" }}
+        >
+          {padLabel}
+        </motion.button>
+
+        <div className="flex justify-center gap-3" aria-hidden>
+          {[0, 1, 2, 3].map((i) => (
+            <span
+              key={i}
+              className="w-3 h-3 rounded-full"
+              style={{ background: beat >= 0 && beat % 4 === i ? "var(--accent-teal)" : "var(--bg-elevated)" }}
+            />
+          ))}
+        </div>
+
+        {mode === "free" && (
+          <div className="parchment-card p-4 space-y-3">
+            <div className="relative h-10" role="img" aria-label="Your last taps, early on the left and late on the right">
+              <div className="absolute inset-x-0 top-1/2 h-px" style={{ background: "var(--border-subtle)" }} />
+              <div className="absolute inset-y-0 left-1/2 w-px" style={{ background: "var(--ink)" }} />
+              {offsets.map((ms, i) => (
+                <span
+                  key={i}
+                  className="absolute top-1/2 w-2 h-2 -mt-1 -ml-1 rounded-full"
+                  style={{
+                    left: `${50 + Math.max(-150, Math.min(150, ms)) / 3.1}%`,
+                    background: i === offsets.length - 1 ? tone : "var(--text-muted)",
+                    opacity: i === offsets.length - 1 ? 1 : 0.15 + (0.45 * i) / offsets.length,
+                  }}
+                />
+              ))}
+            </div>
+            <div className="flex justify-between text-xs" style={{ color: "var(--text-muted)" }}>
+              <span>early</span>
+              <span className="text-sm font-medium" style={{ color: last ? tone : "var(--text-muted)" }}>
+                {last ? describe(last.offsetMs) : "Tap on every click"}
+              </span>
+              <span>late</span>
+            </div>
+            {summary && (
+              <p className="text-sm text-center" style={{ color: "var(--text-secondary)" }}>
+                {Math.abs(summary.meanMs) < 8
+                  ? "You sit right on the beat"
+                  : `You lean ${Math.round(Math.abs(summary.meanMs))} ms ${summary.meanMs < 0 ? "early" : "late"}`}
+                , and your taps vary by about {Math.round(summary.spreadMs)} ms.
+              </p>
+            )}
+          </div>
+        )}
+
+        {mode === "copy" && (
+          <div className="parchment-card p-4 space-y-3">
+            <div className="grid gap-1" style={{ gridTemplateColumns: "repeat(16, minmax(0, 1fr))" }}>
+              {pattern.map((on, i) => (
+                <span
+                  key={i}
+                  className="h-7 rounded-sm"
+                  style={{
+                    background: !score
+                      ? "var(--bg-elevated)"
+                      : score.slots[i]
+                        ? "var(--accent-teal)"
+                        : on
+                          ? "var(--accent-coral)"
+                          : "var(--bg-elevated)",
+                    marginLeft: i % 4 === 0 && i > 0 ? 3 : 0,
+                  }}
+                />
+              ))}
+            </div>
+            <p className="text-sm text-center" style={{ color: "var(--text-secondary)" }} aria-live="polite">
+              {score
+                ? `${score.percent}%. ${score.hits} hit, ${score.missed} missed, ${score.extra} extra.`
+                : "One bar of clicks, one bar to listen, then tap it back."}
+            </p>
+          </div>
+        )}
+
+        <div className="flex items-center justify-center gap-3">
+          {[-5, 5].map((delta, i) => (
+            <button
+              key={delta}
+              onClick={() => changeBpm(delta)}
+              aria-label={delta < 0 ? "Slower" : "Faster"}
+              className="w-10 h-10 rounded-full text-xl"
+              style={{ background: "var(--bg-elevated)", order: i * 2 }}
+            >
+              {delta < 0 ? "−" : "+"}
+            </button>
+          ))}
+          <span className="text-xl tabular-nums w-24 text-center" style={{ color: "var(--accent-teal)", order: 1 }}>
+            {bpm} BPM
+          </span>
+        </div>
+
+        <div className="flex justify-center gap-4 text-xs" style={{ color: "var(--text-muted)" }}>
+          <span>Space bar works too</span>
+          {running && (
+            <button onClick={stop} className="underline">
+              Stop
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );

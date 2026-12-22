@@ -1,10 +1,11 @@
 "use client";
 
-import { useState, useCallback, useRef } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { playClickSound, playKick, playSnare, playHiHat, playSuccessSound, playErrorSound } from "@/lib/audio";
 import { useLabActivity } from "@/components/LabSessionContext";
 import { recordLabQuizScore } from "@/lib/sessionProgress";
+import { quizOptions as pickOptions } from "@/lib/timing";
 import type { Lab } from "@/lib/labs";
 
 interface GrooveLabProps {
@@ -61,6 +62,15 @@ export default function GrooveLab({ lab }: GrooveLabProps) {
   const [currentBeat, setCurrentBeat] = useState(-1);
   const [bpm, setBpm] = useState(100);
   const isPlayingRef = useRef(false);
+  const loopTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(
+    () => () => {
+      isPlayingRef.current = false;
+      if (loopTimer.current) clearTimeout(loopTimer.current);
+    },
+    []
+  );
 
   const [quizTarget, setQuizTarget] = useState(0);
   const [quizOptions, setQuizOptions] = useState<number[]>([]);
@@ -92,20 +102,19 @@ export default function GrooveLab({ lab }: GrooveLabProps) {
       setCurrentBeat(bi);
       playGrooveBeat(bi, g);
       beat++;
-      const interval = g.swing && bi % 2 === 1 ? baseInterval * 0.65 : baseInterval * 1.35;
-      setTimeout(loop, g.swing ? (bi % 2 === 0 ? baseInterval * 1.35 : baseInterval * 0.65) : baseInterval);
+      loopTimer.current = setTimeout(loop, g.swing ? (bi % 2 === 0 ? baseInterval * 1.35 : baseInterval * 0.65) : baseInterval);
     };
     loop();
   }, [activeGroove, bpm, recordActivity]);
 
   const newQuizRound = useCallback(() => {
     const target = Math.floor(Math.random() * GROOVES.length);
-    const others = GROOVES.map((_, i) => i).filter((i) => i !== target);
-    const options = [target, others[0]!, others[1]!].sort(() => Math.random() - 0.5);
+    const options = pickOptions(target, GROOVES.length, 3);
     setQuizTarget(target);
     setQuizOptions(options);
     setQuizResult(null);
 
+    if (loopTimer.current) clearTimeout(loopTimer.current);
     isPlayingRef.current = true;
     setIsPlaying(true);
     const g = GROOVES[target]!;
@@ -122,7 +131,7 @@ export default function GrooveLab({ lab }: GrooveLabProps) {
       setCurrentBeat(bi);
       playGrooveBeat(bi, g);
       beat++;
-      setTimeout(playLoop, g.swing ? (bi % 2 === 0 ? baseInterval * 1.35 : baseInterval * 0.65) : baseInterval);
+      loopTimer.current = setTimeout(playLoop, g.swing ? (bi % 2 === 0 ? baseInterval * 1.35 : baseInterval * 0.65) : baseInterval);
     };
     playLoop();
   }, [bpm]);
@@ -137,6 +146,7 @@ export default function GrooveLab({ lab }: GrooveLabProps) {
   const handleQuizGuess = useCallback((guess: number) => {
     recordActivity?.(1);
     void playClickSound(500, 0.04);
+    if (quizResult === "correct") return;
     const correct = guess === quizTarget;
     setQuizResult(correct ? "correct" : "wrong");
 
@@ -153,7 +163,7 @@ export default function GrooveLab({ lab }: GrooveLabProps) {
     } else {
       void playErrorSound();
     }
-  }, [recordActivity, quizTarget, score, round, newQuizRound]);
+  }, [recordActivity, quizTarget, quizResult, score, round, newQuizRound]);
 
   return (
     <div className="min-h-screen flex flex-col items-center justify-center p-4 pb-24">

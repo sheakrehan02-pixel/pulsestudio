@@ -10,7 +10,9 @@
     "build:ios": "next build && npx cap sync ios",
     "build:android": "next build && npx cap sync android && cd android && ./gradlew assembleRelease",
     "ios": "npx cap open ios",
-    "android": "npx cap open android"
+    "android": "npx cap open android",
+    "test": "node --experimental-strip-types --test tests/*.test.mts",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@capacitor/cli": "^8.0.2",

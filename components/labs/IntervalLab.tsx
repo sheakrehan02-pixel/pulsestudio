@@ -54,6 +54,7 @@ export default function IntervalLab({ lab }: IntervalLabProps) {
   }, [playInterval]);
 
   const handleGuess = useCallback((name: string) => {
+    if (result === "correct") return;
     recordActivity?.(1);
     void playClickSound(500, 0.04);
     setSelected(name);
@@ -72,7 +73,7 @@ export default function IntervalLab({ lab }: IntervalLabProps) {
       setStreak(0);
       void playErrorSound();
     }
-  }, [recordActivity, target, newRound]);
+  }, [recordActivity, result, target, newRound]);
 
   return (
     <div className="min-h-screen flex flex-col items-center justify-center p-4 pb-24">
@@ -93,7 +94,7 @@ export default function IntervalLab({ lab }: IntervalLabProps) {
           transition={{ duration: 0.5 }}
         >
           <div className="flex items-end gap-3 h-24">
-            {[0, target.semitones].map((st, i) => (
+            {(result === "correct" ? [0, target.semitones] : [0, 0]).map((st, i) => (
               <motion.div
                 key={i}
                 className="w-12 rounded-t-lg"
@@ -170,7 +171,7 @@ export default function IntervalLab({ lab }: IntervalLabProps) {
               className="text-center text-sm"
               style={{ color: "var(--accent-coral)" }}
             >
-              That was a {target.name}. Listen again!
+              Not {selected ? `a ${selected}` : "that one"}. Listen again.
             </motion.p>
           )}
         </AnimatePresence>

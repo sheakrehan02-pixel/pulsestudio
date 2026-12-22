@@ -1,9 +1,10 @@
 "use client";
 
-import { useState, useCallback, useRef } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { playClickSound, playSuccessSound, playErrorSound } from "@/lib/audio";
+import { playClickSound, playSuccessSound } from "@/lib/audio";
 import { useLabActivity } from "@/components/LabSessionContext";
+import { tapProps } from "@/lib/tapProps";
 import type { Lab } from "@/lib/labs";
 
 interface TempoLabProps {
@@ -32,6 +33,8 @@ export default function TempoLab({ lab }: TempoLabProps) {
   const [feedback, setFeedback] = useState<string | null>(null);
   const tapTimes = useRef<number[]>([]);
   const metronomeRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const stopTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const scored = useRef(false);
 
   const playMetronome = useCallback((bpm: number) => {
     if (metronomeRef.current) clearInterval(metronomeRef.current);
@@ -47,6 +50,7 @@ export default function TempoLab({ lab }: TempoLabProps) {
   }, []);
 
   const stopMetronome = useCallback(() => {
+    if (stopTimer.current) clearTimeout(stopTimer.current);
     if (metronomeRef.current) {
       clearInterval(metronomeRef.current);
       metronomeRef.current = null;
@@ -54,19 +58,23 @@ export default function TempoLab({ lab }: TempoLabProps) {
     setIsPlaying(false);
   }, []);
 
+  useEffect(() => stopMetronome, [stopMetronome]);
+
   const newTarget = useCallback(() => {
     const preset = TEMPO_PRESETS[Math.floor(Math.random() * TEMPO_PRESETS.length)]!;
     setTargetBpm(preset.bpm);
     setUserBpm(null);
     setFeedback(null);
     tapTimes.current = [];
+    scored.current = false;
     return preset;
   }, []);
 
   const handleTap = useCallback(() => {
     recordActivity?.(1);
     void playClickSound(600, 0.05);
-    const now = Date.now();
+    const now = performance.now();
+    if (now - (tapTimes.current.at(-1) ?? now) > 2500) tapTimes.current = [];
     tapTimes.current.push(now);
     if (tapTimes.current.length > 8) tapTimes.current.shift();
 
@@ -81,16 +89,19 @@ export default function TempoLab({ lab }: TempoLabProps) {
 
       const diff = Math.abs(bpm - targetBpm);
       if (diff <= 5) {
-        setScore((s) => s + 10);
-        setStreak((s) => s + 1);
         setFeedback("Perfect tempo match!");
-        void playSuccessSound();
+        // One reward per round, after enough taps to rule out luck.
+        if (!scored.current && tapTimes.current.length >= 6) {
+          scored.current = true;
+          setScore((s) => s + 10);
+          setStreak((s) => s + 1);
+          void playSuccessSound();
+        }
       } else if (diff <= 15) {
         setFeedback(`Close! Target: ${targetBpm} BPM, yours: ${bpm}`);
       } else {
         setStreak(0);
         setFeedback(`Target: ${targetBpm} BPM — keep tapping`);
-        void playErrorSound();
       }
     }
   }, [recordActivity, targetBpm]);
@@ -98,9 +109,9 @@ export default function TempoLab({ lab }: TempoLabProps) {
   const startMatchRound = useCallback(() => {
     const preset = newTarget();
     stopMetronome();
-    setTimeout(() => {
+    stopTimer.current = setTimeout(() => {
       playMetronome(preset.bpm);
-      setTimeout(stopMetronome, 4000);
+      stopTimer.current = setTimeout(stopMetronome, 4000);
     }, 500);
   }, [newTarget, playMetronome, stopMetronome]);
 
@@ -120,7 +131,7 @@ export default function TempoLab({ lab }: TempoLabProps) {
           {(["match", "compare", "tap"] as Mode[]).map((m) => (
             <motion.button
               key={m}
-              onClick={() => { setMode(m); stopMetronome(); }}
+              onClick={() => { setMode(m); stopMetronome(); tapTimes.current = []; setUserBpm(null); setFeedback(null); }}
               whileTap={{ scale: 0.95 }}
               className="px-4 py-2 rounded-full text-sm font-medium capitalize"
               style={{
@@ -164,7 +175,7 @@ export default function TempoLab({ lab }: TempoLabProps) {
               {TEMPO_PRESETS.slice(0, 3).map((p) => (
                 <motion.button
                   key={p.name}
-                  onClick={() => { recordActivity?.(1); playMetronome(p.bpm); setTimeout(stopMetronome, 3000); }}
+                  onClick={() => { recordActivity?.(1); stopMetronome(); playMetronome(p.bpm); stopTimer.current = setTimeout(stopMetronome, 3000); }}
                   whileHover={{ scale: 1.05 }}
                   whileTap={{ scale: 0.95 }}
                   className="px-4 py-3 rounded-xl text-center"
@@ -180,9 +191,10 @@ export default function TempoLab({ lab }: TempoLabProps) {
 
         {(mode === "match" || mode === "tap") && (
           <motion.button
-            onClick={mode === "match" ? handleTap : () => {
+            {...tapProps(mode === "match" ? handleTap : () => {
               recordActivity?.(1);
-              const now = Date.now();
+              const now = performance.now();
+              if (now - (tapTimes.current.at(-1) ?? now) > 2500) tapTimes.current = [];
               tapTimes.current.push(now);
               if (tapTimes.current.length >= 2) {
                 const avg = tapTimes.current.slice(-4).reduce((acc, t, i, arr) => {
@@ -192,7 +204,7 @@ export default function TempoLab({ lab }: TempoLabProps) {
                 setUserBpm(Math.round(60000 / avg));
               }
               void playClickSound(700, 0.06);
-            }}
+            })}
             whileHover={{ scale: 1.03 }}
             whileTap={{ scale: 0.92 }}
             className="w-full py-6 rounded-2xl text-xl font-bold text-white"
