@@ -4,23 +4,13 @@ import { useEffect } from "react";
 
 export default function ServiceWorkerRegistration() {
   useEffect(() => {
-    if (
-      typeof window !== "undefined" &&
-      "serviceWorker" in navigator
-    ) {
-      window.addEventListener("load", () => {
-        navigator.serviceWorker
-          .register("/sw.js")
-          .then((registration) => {
-            console.log("Service Worker registered:", registration);
-          })
-          .catch((error) => {
-            console.log("Service Worker registration failed:", error);
-          });
-      });
-    }
+    if (process.env.NODE_ENV !== "production" || !("serviceWorker" in navigator)) return;
+    // This runs after hydration, usually later than the window load event,
+    // so waiting for that event could mean never registering.
+    navigator.serviceWorker.register("/sw.js").catch(() => {
+      // The app works without it, only not offline.
+    });
   }, []);
 
   return null;
 }
-

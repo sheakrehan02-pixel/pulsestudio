@@ -7,7 +7,8 @@ import AssessmentRunner from "@/components/AssessmentRunner";
 import SkillRadar from "@/components/SkillRadar";
 import PhotoBackdrop from "@/components/PhotoBackdrop";
 import { PHOTOS } from "@/lib/media";
-import { getPretestQuestions, getRecommendedLabs } from "@/lib/assessment";
+import { getDefaultSkillScores, getRecommendedLabs } from "@/lib/assessment";
+import { getPretestQuestions } from "@/lib/questions";
 import { savePretestResults } from "@/lib/sessionProgress";
 import { LABS } from "@/lib/labs";
 import type { SkillScores } from "@/lib/assessment";
@@ -34,11 +35,11 @@ export default function AssessmentPage() {
             Skill Assessment
           </div>
           <h1 className="sheet-title text-4xl md:text-5xl font-display font-semibold" style={{ color: "var(--text-primary)" }}>
-            Discover Your Musical Profile
+            A first listen
           </h1>
           <p className="text-lg leading-relaxed" style={{ color: "var(--text-secondary)" }}>
-            A quick 12-question diagnostic across rhythm, pitch, harmony, and more.
-            Questions are randomized each time. We&apos;ll recommend labs tailored to your strengths and growth areas.
+            Twelve listening questions, two in each of six areas. The answers are always in the sound,
+            so no theory is needed for most of them. You get a rough profile and three labs to start with.
           </p>
           <div className="flex flex-col gap-3">
             <motion.button
@@ -62,7 +63,7 @@ export default function AssessmentPage() {
             </button>
           </div>
           <p className="text-xs" style={{ color: "var(--text-muted)" }}>
-            Takes about 5 minutes · Uses your microphone-free ear training
+            About 5 minutes. No microphone. Headphones help.
           </p>
         </motion.div>
       </div>
@@ -74,8 +75,9 @@ export default function AssessmentPage() {
       <AssessmentRunner
         questions={questions}
         title="Skill Pretest"
-        subtitle="Answer each question — there are no wrong answers, only data"
-        onComplete={(s) => {
+        subtitle="Listen first, then answer. You can replay any clip."
+        onComplete={(tested) => {
+          const s = { ...getDefaultSkillScores(), ...tested };
           setScores(s);
           savePretestResults(s);
           setPhase("results");
@@ -106,7 +108,7 @@ export default function AssessmentPage() {
               color: "var(--ink)",
             }}
           >
-            Discover Your Sound Identity
+            What this suggests
           </motion.button>
         </div>
       </div>

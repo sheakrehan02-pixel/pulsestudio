@@ -1,9 +1,9 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { motion } from "framer-motion";
 import { useLabActivity } from "@/components/LabSessionContext";
-import { playFluteNote, playMarimbaNote, playPianoNote, playViolinNote, stopAllAudio } from "@/lib/audio";
+import { playFluteNote, playMarimbaNote, playPianoNote, playViolinNote, readWaveform, stopAllAudio } from "@/lib/audio";
 import type { Lab } from "@/lib/labs";
 
 interface SoundDesignLabProps {
@@ -26,13 +26,21 @@ export default function SoundDesignLab({ lab }: SoundDesignLabProps) {
   const [waveType, setWaveType] = useState<WaveType>("flute");
   const [detune, setDetune] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
-  const [phase, setPhase] = useState(0);
+  const [trace, setTrace] = useState("0,50 100,50");
+  const doneTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     return () => {
+      if (doneTimer.current) clearTimeout(doneTimer.current);
       stopAllAudio();
     };
   }, []);
+
+  const showFor = (ms: number) => {
+    if (doneTimer.current) clearTimeout(doneTimer.current);
+    setIsPlaying(true);
+    doneTimer.current = setTimeout(() => setIsPlaying(false), ms);
+  };
 
   const playSound = async () => {
     const freq = frequency * Math.pow(2, detune / 1200);
@@ -49,10 +57,7 @@ export default function SoundDesignLab({ lab }: SoundDesignLabProps) {
       setIsPlaying(false);
     } else {
       await playSound();
-      setIsPlaying(true);
-      setTimeout(() => {
-        setIsPlaying(false);
-      }, 700);
+      showFor(900);
     }
   };
 
@@ -64,36 +69,31 @@ export default function SoundDesignLab({ lab }: SoundDesignLabProps) {
     else if (p.wave === "violin") void playViolinNote(freq, 0.9);
     else if (p.wave === "marimba") void playMarimbaNote(freq, 0.6);
     else void playPianoNote(freq, 0.8);
-    setIsPlaying(true);
-    setTimeout(() => setIsPlaying(false), 700);
+    showFor(900);
   };
 
+  // Draw what is really coming out of the speakers, about 12 ms at a time.
+  // The start is lined up with a rising zero crossing so the shape holds still.
   useEffect(() => {
     if (!isPlaying) return;
-    const id = setInterval(() => setPhase((ph) => ph + 0.15), 50);
-    return () => clearInterval(id);
+    const data = new Float32Array(2048);
+    const SHOWN = 560;
+    let frame = 0;
+    const draw = () => {
+      frame = requestAnimationFrame(draw);
+      if (!readWaveform(data)) return;
+      let start = 0;
+      while (start < data.length - SHOWN - 1 && !(data[start]! <= 0 && data[start + 1]! > 0)) start++;
+      let peak = 0;
+      for (let i = 0; i < SHOWN; i++) peak = Math.max(peak, Math.abs(data[start + i]!));
+      if (peak < 0.004) return;
+      let points = "";
+      for (let i = 0; i < SHOWN; i += 2) points += `${((i / SHOWN) * 100).toFixed(2)},${(50 - (data[start + i]! / peak) * 40).toFixed(2)} `;
+      setTrace(points);
+    };
+    frame = requestAnimationFrame(draw);
+    return () => cancelAnimationFrame(frame);
   }, [isPlaying]);
-
-  const waveformPoints = Array.from({ length: 120 }, (_, i) => {
-    const x = (i / 120) * 100;
-    let y = 50;
-    const t = (i / 120) * Math.PI * 4 + phase;
-    switch (waveType) {
-      case "flute":
-        y = 50 + Math.sin(t) * 28;
-        break;
-      case "violin":
-        y = 50 + Math.sin(t) * 22 + Math.sin(t * 2) * 10;
-        break;
-      case "marimba":
-        y = 50 + Math.sin(t) * 18 * Math.exp(-((i % 30) / 30));
-        break;
-      default:
-        y = 50 + Math.sin(t) * 32;
-        break;
-    }
-    return { x, y };
-  });
 
   return (
     <div className="min-h-screen flex flex-col items-center justify-center p-4 pb-24">
@@ -143,21 +143,16 @@ export default function SoundDesignLab({ lab }: SoundDesignLabProps) {
             border: "1px solid var(--border-subtle)",
           }}
         >
-          <div className="text-xs mb-2" style={{ color: "var(--text-muted)" }}>Waveform</div>
-          <svg viewBox="0 0 100 100" className="w-full h-32">
+          <div className="text-xs mb-2" style={{ color: "var(--text-muted)" }}>Live waveform, scaled to fit</div>
+          <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="w-full h-32" role="img" aria-label="Live waveform">
             <motion.polyline
-              points={waveformPoints.map((p) => `${p.x},${p.y}`).join(" ")}
+              points={trace}
               fill="none"
-              stroke="url(#waveGrad)"
-              strokeWidth="1.5"
+              stroke="var(--accent-teal)"
+              strokeWidth="2"
+              vectorEffect="non-scaling-stroke"
               strokeLinecap="round"
             />
-            <defs>
-              <linearGradient id="waveGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-                <stop offset="0%" stopColor="#10b981" />
-                <stop offset="100%" stopColor="#06b6d4" />
-              </linearGradient>
-            </defs>
           </svg>
         </motion.div>
 
@@ -170,8 +165,8 @@ export default function SoundDesignLab({ lab }: SoundDesignLabProps) {
             </div>
             <input
               type="range"
-              min="55"
-              max="2000"
+              min="110"
+              max="1320"
               value={frequency}
               onChange={(e) => setFrequency(Number(e.target.value))}
               className="w-full h-2 rounded-full"
@@ -224,7 +219,7 @@ export default function SoundDesignLab({ lab }: SoundDesignLabProps) {
             className="w-full py-4 rounded-xl text-white font-bold text-lg"
             style={{ background: "var(--ink)" }}
           >
-            {isPlaying ? "🔊 Playing..." : "▶ Play Sound"}
+            {isPlaying ? "Stop" : "Play"}
           </motion.button>
         </div>
       </div>

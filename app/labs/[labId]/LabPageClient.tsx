@@ -40,17 +40,17 @@ const LAB_TIPS: Record<string, { title: string; tips: string[] }> = {
   "sound-design": {
     title: "Sound Design Tips",
     tips: [
-      "This room still uses oscillators so you can hear waveform color",
+      "The moving line is the real sound, not a drawing of it",
       "440 Hz is concert A — try doubling or halving it",
-      "Compare a sine wave with the piano in Pitch Lab",
+      "Play one note on flute, then violin, and compare the shapes",
     ],
   },
   pattern: {
     title: "Pattern Lab Tips",
     tips: [
-      "Click cells to add notes — rows are parts, columns are beats",
-      "Start with a four-beat loop",
-      "Play it back, then change one cell",
+      "Rows are drums, columns are sixteenth notes",
+      "Put the kick on beat 1 and the snare on 2 and 4 first",
+      "Change one square while it plays and listen for the difference",
     ],
   },
   harmony: {
@@ -66,7 +66,7 @@ const LAB_TIPS: Record<string, { title: string; tips: string[] }> = {
     tips: [
       "No score, no fail state",
       "Use the keyboard for faster playing",
-      "Piano uses the recorded Steinway; synth and marimba stay electronic on purpose",
+      "Every instrument here is a recording",
     ],
   },
   tempo: {
@@ -90,7 +90,7 @@ const LAB_TIPS: Record<string, { title: string; tips: string[] }> = {
     tips: [
       "pp is very soft, ff is very loud",
       "Crescendo means growing louder",
-      "The piano samples change volume here, not the notes",
+      "In the quiz, compare the second note with the first, which is always mf",
     ],
   },
   memory: {
@@ -98,7 +98,7 @@ const LAB_TIPS: Record<string, { title: string; tips: string[] }> = {
     tips: [
       "Hear the whole sequence before you tap",
       "Start short",
-      "Hum it once before you answer",
+      "Hum it once before you answer. Seven notes is a lot for anyone",
     ],
   },
   scales: {
@@ -106,7 +106,7 @@ const LAB_TIPS: Record<string, { title: string; tips: string[] }> = {
     tips: [
       "Major is brighter; minor is darker",
       "Pentatonic uses five notes",
-      "Quiz mode is for naming what you heard",
+      "All four start on C, so listen to the pattern and not the first note",
     ],
   },
   groove: {
@@ -173,15 +173,16 @@ export default function LabPageClient({ labId }: { labId: string }) {
           Back to labs
         </button>
 
-        {tips && (
-          <div className="absolute right-4 top-16 z-40 w-64 sm:w-72">
-            <LabTip title={tips.title} tips={tips.tips} defaultOpen={false} />
-          </div>
-        )}
-
         <div className="relative z-10">
           <LabComponent lab={lab} />
         </div>
+
+        {/* In the corner on wide screens. On phones it follows the lab, where it cannot cover the title. */}
+        {tips && (
+          <div className="relative z-20 mx-auto -mt-16 max-w-lg px-4 pb-28 xl:absolute xl:right-4 xl:top-4 xl:mt-0 xl:w-72 xl:px-0 xl:pb-0">
+            <LabTip title={tips.title} tips={tips.tips} defaultOpen={false} />
+          </div>
+        )}
       </div>
     </LabSessionProvider>
   );

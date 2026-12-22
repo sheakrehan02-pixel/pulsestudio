@@ -2,7 +2,7 @@
 
 import { motion } from "framer-motion";
 import type { SkillScores, SkillDomain } from "@/lib/assessment";
-import { DOMAIN_LABELS, getSkillLevelLabel } from "@/lib/assessment";
+import { DOMAIN_LABELS } from "@/lib/assessment";
 
 interface SkillRadarProps {
   scores: SkillScores;
@@ -19,13 +19,22 @@ const DOMAINS: SkillDomain[] = [
   "creativity",
 ];
 
+const SHORT: Record<SkillDomain, string> = {
+  rhythm: "Rhythm",
+  pitch: "Pitch",
+  sound: "Sound",
+  structure: "Patterns",
+  harmony: "Harmony",
+  creativity: "Memory",
+};
+
 const DOMAIN_COLORS: Record<SkillDomain, string> = {
-  rhythm: "var(--accent-teal)",
-  pitch: "var(--accent-coral)",
-  sound: "var(--accent-amber)",
-  structure: "#6ab09a",
-  harmony: "#e69a80",
-  creativity: "#c9a0dc",
+  rhythm: "#6b3f1d",
+  pitch: "#8a3b28",
+  sound: "#85590f",
+  structure: "#3f6f66",
+  harmony: "#7d3a5c",
+  creativity: "#3d4f7c",
 };
 
 export default function SkillRadar({ scores, size = 220, highlightWeak = true }: SkillRadarProps) {
@@ -107,7 +116,7 @@ export default function SkillRadar({ scores, size = 220, highlightWeak = true }:
         ))}
       </svg>
 
-      <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 w-full max-w-xs">
+      <div className="grid grid-cols-2 gap-x-8 gap-y-1.5 w-full max-w-xs">
         {DOMAINS.map((d) => (
           <div key={d} className="flex items-center justify-between text-xs">
             <span className="flex items-center gap-1.5" style={{ color: "var(--text-secondary)" }}>
@@ -115,10 +124,10 @@ export default function SkillRadar({ scores, size = 220, highlightWeak = true }:
                 className="w-2 h-2 rounded-full shrink-0"
                 style={{ background: DOMAIN_COLORS[d] }}
               />
-              {DOMAIN_LABELS[d].split(" ")[0]}
+              {SHORT[d]}
             </span>
-            <span style={{ color: DOMAIN_COLORS[d] }} className="font-semibold">
-              {scores[d]} · {getSkillLevelLabel(scores[d])}
+            <span style={{ color: "var(--text-primary)" }} className="font-semibold">
+              {scores[d]}
             </span>
           </div>
         ))}

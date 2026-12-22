@@ -8,7 +8,6 @@ import {
   getDefaultSkillScores,
   getISOWeekKey,
   getRecommendedLabs,
-  isWeeklyCheckDue,
   LAB_TO_DOMAIN,
 } from "./assessment";
 import type { MilestoneId } from "./season";
@@ -16,6 +15,7 @@ import { SEASON_MILESTONES } from "./season";
 import type { SeasonMilestone } from "./season";
 import type { SoundArchetypeId } from "./soundIdentity";
 import { deriveSoundIdentity } from "./soundIdentity";
+import { currentStreak, daysBetween, localDay, nextStreak } from "./days";
 
 export interface LabSession {
   labId: LabId;
@@ -107,7 +107,7 @@ function loadData(): UserSessionData {
       merged.soundIdentity = deriveSoundIdentity(merged.skillScores).id;
     }
     if (merged.pretestComplete && !merged.seasonStartDate) {
-      merged.seasonStartDate = merged.lastWeeklyCheckDate || new Date().toISOString().slice(0, 10);
+      merged.seasonStartDate = merged.lastWeeklyCheckDate || localDay();
     }
     if (merged.pretestComplete && merged.claimedMilestones.length === 0) {
       merged.claimedMilestones = ["spark"];
@@ -128,25 +128,19 @@ function saveData(data: UserSessionData): void {
 }
 
 export function getSessionData(): UserSessionData {
-  return loadData();
+  const data = loadData();
+  return { ...data, streak: currentStreak(data.streak, data.lastActiveDate) };
 }
 
 function updateStreak(data: UserSessionData, today: string): UserSessionData {
-  if (!data.lastActiveDate) {
-    return { ...data, streak: 1, lastActiveDate: today };
-  }
-  const last = new Date(data.lastActiveDate);
-  const now = new Date(today);
-  const diffDays = Math.floor((now.getTime() - last.getTime()) / (1000 * 60 * 60 * 24));
-
-  if (diffDays === 0) return data;
-  if (diffDays === 1) return { ...data, streak: data.streak + 1, lastActiveDate: today };
-  return { ...data, streak: 1, lastActiveDate: today };
+  return { ...data, streak: nextStreak(data.streak, data.lastActiveDate, today), lastActiveDate: today };
 }
+
+const levelFor = (xp: number) => Math.floor(xp / 100) + 1;
 
 export function recordLabSession(session: LabSession): void {
   const data = normalizeWeek(loadData());
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localDay();
   const updated = updateStreak(data, today);
 
   const labStats = { ...updated.labStats };
@@ -169,7 +163,7 @@ export function recordLabSession(session: LabSession): void {
   };
 
   const totalXP = updated.totalXP + session.xpEarned;
-  const level = Math.floor(totalXP / 100) + 1;
+  const level = levelFor(totalXP);
   const weeklyMinutes = updated.weeklyMinutes + session.durationMs / 60000;
   const seasonXP = updated.seasonXP + session.xpEarned;
 
@@ -187,7 +181,7 @@ export function recordLabSession(session: LabSession): void {
 export function savePretestResults(scores: SkillScores): void {
   const data = normalizeWeek(loadData());
   const identity = deriveSoundIdentity(scores);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localDay();
   saveData({
     ...data,
     pretestComplete: true,
@@ -208,7 +202,7 @@ export function saveWeeklyCheckResults(
   saveData({
     ...data,
     skillScores: scores,
-    lastWeeklyCheckDate: new Date().toISOString().slice(0, 10),
+    lastWeeklyCheckDate: localDay(),
     weeklyCheckHistory: [...data.weeklyCheckHistory.slice(-11), record],
   });
 }
@@ -276,7 +270,7 @@ export function needsPretest(): boolean {
 export function needsWeeklyCheck(): boolean {
   const data = loadData();
   if (!data.pretestComplete) return false;
-  return isWeeklyCheckDue(data.lastWeeklyCheckDate);
+  return !data.lastWeeklyCheckDate || daysBetween(data.lastWeeklyCheckDate, localDay()) >= 7;
 }
 
 export function getWeeklyProgress(): { minutes: number; goal: number; percent: number } {
@@ -291,7 +285,7 @@ export function getWeeklyProgress(): { minutes: number; goal: number; percent: n
 
 export function completeStudioSession(): void {
   const data = normalizeWeek(loadData());
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localDay();
   const updated = updateStreak(data, today);
   saveData({
     ...updated,
@@ -299,6 +293,7 @@ export function completeStudioSession(): void {
     studioSessionsCompleted: updated.studioSessionsCompleted + 1,
     seasonXP: updated.seasonXP + 25,
     totalXP: updated.totalXP + 25,
+    level: levelFor(updated.totalXP + 25),
     lastActiveDate: today,
   });
 }

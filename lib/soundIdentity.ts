@@ -28,91 +28,91 @@ export const SOUND_ARCHETYPES: Record<SoundArchetypeId, SoundArchetype> = {
   "pulse-keeper": {
     id: "pulse-keeper",
     title: "The Pulse Keeper",
-    tagline: "You feel time before you hear it",
+    tagline: "Timing came out strongest",
     description:
-      "Rhythm lives in your body. You lock onto grooves instinctively — your superpower is making music move.",
-    edge: "Natural timing and groove awareness",
-    growthEdge: "Expand into melody and harmonic color",
+      "You kept a steady pulse and heard small changes in tempo. That is the base everything else in music sits on.",
+    edge: "Pulse and tempo",
+    growthEdge: "Try pitch and harmony next",
     gradient: "from-[#4a8578] via-[#5a9a8e] to-[#6ab09a]",
-    accent: "#5a9a8e",
+    accent: "#3f6f66",
     domains: ["rhythm", "structure"],
     signatureLabs: ["rhythm", "groove", "tempo"],
   },
   "ear-alchemist": {
     id: "ear-alchemist",
     title: "The Ear Alchemist",
-    tagline: "You hear what others miss",
+    tagline: "Pitch came out strongest",
     description:
-      "Pitch and intervals are your language. You transform sound into feeling — every note carries meaning for you.",
-    edge: "Sharp pitch recognition and melodic intuition",
-    growthEdge: "Build rhythmic confidence and pattern skills",
+      "You could tell which note was higher and how far apart two notes were. Singing back what you hear will build on it.",
+    edge: "Pitch and intervals",
+    growthEdge: "Try rhythm and patterns next",
     gradient: "from-[#c27458] via-[#d4856a] to-[#e69a80]",
-    accent: "#d4856a",
+    accent: "#8f4129",
     domains: ["pitch", "harmony"],
     signatureLabs: ["pitch", "intervals", "scales"],
   },
   "tone-sculptor": {
     id: "tone-sculptor",
     title: "The Tone Sculptor",
-    tagline: "You paint with timbre",
+    tagline: "Tone came out strongest",
     description:
-      "Sound design is your canvas. You understand that HOW a note sounds matters as much as which note it is.",
-    edge: "Timbre awareness and expressive dynamics",
-    growthEdge: "Deepen structural and rhythmic foundations",
+      "You could pick out instruments and small differences in loudness. Listen for how a note starts, not only what note it is.",
+    edge: "Instruments and loudness",
+    growthEdge: "Try patterns and rhythm next",
     gradient: "from-[#d4a43a] via-[#e8b84a] to-[#f0c860]",
-    accent: "#e8b84a",
+    accent: "#7d530e",
     domains: ["sound", "creativity"],
     signatureLabs: ["sound-design", "dynamics", "creativity"],
   },
   "pattern-architect": {
     id: "pattern-architect",
     title: "The Pattern Architect",
-    tagline: "You build worlds from repetition",
+    tagline: "Patterns came out strongest",
     description:
-      "Structure and rhythm combine in you — you see music as layers, loops, and evolving patterns.",
-    edge: "Pattern recognition and arrangement thinking",
-    growthEdge: "Develop ear training and harmonic depth",
+      "You heard where the drums fell and noticed when one hit changed. That is most of what building a beat takes.",
+    edge: "Beats and patterns",
+    growthEdge: "Try pitch and harmony next",
     gradient: "from-[#4a8578] via-[#5a9a8e] to-[#d4856a]",
-    accent: "#5a9a8e",
+    accent: "#3f6f66",
     domains: ["structure", "rhythm"],
     signatureLabs: ["pattern", "groove", "rhythm"],
   },
   "harmony-seeker": {
     id: "harmony-seeker",
     title: "The Harmony Seeker",
-    tagline: "Chords tell you stories",
+    tagline: "Harmony came out strongest",
     description:
-      "Harmony is your emotional compass. You feel tension, release, and mood shifts in every progression.",
-    edge: "Chord mood sensitivity and progression feel",
-    growthEdge: "Strengthen rhythm precision and sound design",
+      "You could hear major from minor and tell when a phrase had come home. Try naming the chords in a song you know.",
+    edge: "Chords and endings",
+    growthEdge: "Try rhythm and sound next",
     gradient: "from-[#d4856a] via-[#c9a0dc] to-[#e69a80]",
-    accent: "#e69a80",
+    accent: "#7d3a5c",
     domains: ["harmony", "pitch"],
     signatureLabs: ["harmony", "scales", "intervals"],
   },
   "free-composer": {
     id: "free-composer",
     title: "The Free Composer",
-    tagline: "Rules are starting points, not limits",
+    tagline: "Musical memory came out strongest",
     description:
-      "Creativity flows through you. You experiment fearlessly — your music is discovery, not repetition.",
-    edge: "Creative exploration and musical curiosity",
-    growthEdge: "Ground experimentation in ear training fundamentals",
+      "You held a melody in your head and played it back. Use that: hum an idea, then find it on the keys.",
+    edge: "Remembering melodies",
+    growthEdge: "Try intervals and rhythm next",
     gradient: "from-[#e8b84a] via-[#d4856a] to-[#5a9a8e]",
-    accent: "#e8b84a",
+    accent: "#7d530e",
     domains: ["creativity", "sound"],
     signatureLabs: ["creativity", "memory", "sound-design"],
   },
   "complete-musician": {
     id: "complete-musician",
     title: "The Complete Musician",
-    tagline: "Balance is your instrument",
+    tagline: "No area stood out",
     description:
-      "No single domain dominates — you are building across all dimensions. Rare and powerful.",
-    edge: "Well-rounded musical foundation",
-    growthEdge: "Push your weakest domain to unlock mastery",
+      "Your areas came out close together. With only two questions each, that is common, so follow what you enjoy.",
+    edge: "An even spread",
+    growthEdge: "Pick any lab you have not opened",
     gradient: "from-[#5a9a8e] via-[#e8b84a] to-[#d4856a]",
-    accent: "#5a9a8e",
+    accent: "#3f6f66",
     domains: ["rhythm", "pitch", "harmony"],
     signatureLabs: ["rhythm", "pitch", "harmony"],
   },
@@ -139,14 +139,17 @@ export function deriveSoundIdentity(scores: SkillScores): SoundArchetype {
   const pair = new Set([top, second]);
 
   if (pair.has("rhythm") && pair.has("structure")) return SOUND_ARCHETYPES["pattern-architect"];
-  if (pair.has("rhythm")) return SOUND_ARCHETYPES["pulse-keeper"];
   if (pair.has("pitch") && pair.has("harmony")) return SOUND_ARCHETYPES["harmony-seeker"];
-  if (pair.has("pitch")) return SOUND_ARCHETYPES["ear-alchemist"];
-  if (pair.has("sound") || pair.has("creativity")) return SOUND_ARCHETYPES["tone-sculptor"];
-  if (pair.has("harmony")) return SOUND_ARCHETYPES["harmony-seeker"];
-  if (pair.has("creativity")) return SOUND_ARCHETYPES["free-composer"];
-
-  return SOUND_ARCHETYPES["complete-musician"];
+  // Otherwise the single strongest area decides, so every profile can be reached.
+  const byTop: Record<SkillDomain, SoundArchetypeId> = {
+    rhythm: "pulse-keeper",
+    pitch: "ear-alchemist",
+    sound: "tone-sculptor",
+    structure: "pattern-architect",
+    harmony: "harmony-seeker",
+    creativity: "free-composer",
+  };
+  return SOUND_ARCHETYPES[byTop[top!]];
 }
 
 export interface MicroLesson {
@@ -162,7 +165,7 @@ export const MICRO_LESSONS: MicroLesson[] = [
     id: "ml-rhythm-1",
     domain: "rhythm",
     title: "The Pocket",
-    insight: "Great musicians don't rush the beat — they sit slightly behind it, in the 'pocket.'",
+    insight: "Players talk about 'the pocket': staying in one steady place against the beat. Many grooves sit a hair behind it.",
     practice: "Tap along with a metronome at 80 BPM. Try landing just after the click.",
   },
   {
@@ -176,28 +179,28 @@ export const MICRO_LESSONS: MicroLesson[] = [
     id: "ml-sound-1",
     domain: "sound",
     title: "Timbre Is Identity",
-    insight: "The same note on piano vs. synth tells a completely different story.",
-    practice: "Play middle C on sine, square, and saw waves. Name the emotion each evokes.",
+    insight: "The same note on a flute and a violin has the same pitch. The mix of overtones is what changes.",
+    practice: "Play one note on flute, violin and marimba. Describe how each one starts.",
   },
   {
     id: "ml-structure-1",
     domain: "structure",
     title: "Repetition Creates Groove",
-    insight: "The best beats use 16 steps but only 4-6 active hits. Less is more.",
-    practice: "Build a beat with only kick on 1 and snare on 3. Add one hi-hat pattern.",
+    insight: "A beat is held together by what repeats. Leaving gaps makes the hits you keep easier to feel.",
+    practice: "Put the kick on beats 1 and 3 and the snare on 2 and 4. Then add one hi-hat pattern.",
   },
   {
     id: "ml-harmony-1",
     domain: "harmony",
     title: "Major vs Minor",
-    insight: "One semitone change in the third interval flips happiness to melancholy.",
-    practice: "Play C major, then C minor. Feel the emotional shift in your body.",
+    insight: "Major and minor differ by one semitone in the middle note. Many listeners hear major as brighter.",
+    practice: "Play C major, then C minor. Listen only to the middle note.",
   },
   {
     id: "ml-creativity-1",
     domain: "creativity",
     title: "Constraints Unlock Creativity",
-    insight: "Limiting yourself to 3 notes often produces better melodies than unlimited freedom.",
+    insight: "A small set of notes makes choices easier, so you finish more ideas.",
     practice: "Write a melody using only C, E, and G. No other notes allowed.",
   },
 ];
@@ -210,6 +213,6 @@ export function getMicroLessonForDomain(domain: SkillDomain): MicroLesson {
 export function getPersonalizedInsight(scores: SkillScores): string {
   const weak = getWeakestDomains(scores, 1)[0];
   const strong = getStrongestDomains(scores, 1)[0];
-  if (!weak || !strong) return "Every session reshapes your musical DNA.";
-  return `Your ${DOMAIN_LABELS[strong].split(" ")[0]?.toLowerCase()} is your edge. This season, transform your ${DOMAIN_LABELS[weak].split(" ")[0]?.toLowerCase()}.`;
+  if (!weak || !strong) return "Practise a little and check again next week.";
+  return `Strongest so far: ${DOMAIN_LABELS[strong].toLowerCase()}. Most room to grow: ${DOMAIN_LABELS[weak].toLowerCase()}.`;
 }

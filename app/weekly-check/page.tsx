@@ -6,13 +6,15 @@ import { motion } from "framer-motion";
 import AssessmentRunner, { AssessmentResults } from "@/components/AssessmentRunner";
 import SkillRadar from "@/components/SkillRadar";
 import {
-  getWeeklyCheckQuestions,
   mergeSkillScores,
   getScoreDelta,
   getISOWeekKey,
+  type AssessmentQuestion,
   type SkillScores,
   type WeeklyCheckRecord,
 } from "@/lib/assessment";
+import { getWeeklyCheckQuestions } from "@/lib/questions";
+import { localDay } from "@/lib/days";
 import {
   getSessionData,
   saveWeeklyCheckResults,
@@ -25,6 +27,7 @@ export default function WeeklyCheckPage() {
   const [scores, setScores] = useState<SkillScores | null>(null);
   const [delta, setDelta] = useState<Partial<SkillScores>>({});
   const [beforeScores, setBeforeScores] = useState<SkillScores | null>(null);
+  const [questions, setQuestions] = useState<AssessmentQuestion[]>([]);
   const data = getSessionData();
 
   useEffect(() => {
@@ -48,11 +51,11 @@ export default function WeeklyCheckPage() {
             Weekly Progress Check
           </div>
           <h1 className="text-3xl font-display font-semibold" style={{ color: "var(--text-primary)" }}>
-            How Much Have You Grown?
+            Your weekly check
           </h1>
           <p style={{ color: "var(--text-secondary)" }}>
-            Take a quick 8-question check focused on your growth areas.
-            Compare results to your baseline and track improvement over time.
+            Eight short listening questions. Every area comes up once, and your two
+            weakest come up twice.
           </p>
 
           {data.weeklyCheckHistory.length > 0 && (
@@ -68,6 +71,7 @@ export default function WeeklyCheckPage() {
           <motion.button
             onClick={() => {
               setBeforeScores({ ...data.skillScores });
+              setQuestions(getWeeklyCheckQuestions(data.skillScores));
               setPhase("test");
             }}
             whileHover={{ scale: 1.03 }}
@@ -92,19 +96,18 @@ export default function WeeklyCheckPage() {
   }
 
   if (phase === "test" && beforeScores) {
-    const questions = getWeeklyCheckQuestions(beforeScores);
     return (
       <AssessmentRunner
         questions={questions}
         title="Weekly Check"
-        subtitle="Same skills, new questions — let's see your progress"
+        subtitle="New questions every time, with two in each of your weakest areas"
         onComplete={(incoming, answers) => {
           const merged = mergeSkillScores(beforeScores, incoming, 0.5);
           const d = getScoreDelta(beforeScores, merged);
           const totalCorrect = Object.values(answers).filter((a) => a.correct).length;
           const record: WeeklyCheckRecord = {
             weekKey: getISOWeekKey(),
-            date: new Date().toISOString().slice(0, 10),
+            date: localDay(),
             scores: merged,
             delta: d,
             totalCorrect,

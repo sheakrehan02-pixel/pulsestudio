@@ -1,8 +1,8 @@
 "use client";
 
-import { useState, useCallback, useRef } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
 import { motion } from "framer-motion";
-import { playPianoNote, playClickSound } from "@/lib/audio";
+import { playEvents, stopAllAudio } from "@/lib/audio";
 import { useLabActivity } from "@/components/LabSessionContext";
 import type { Lab } from "@/lib/labs";
 
@@ -36,46 +36,48 @@ export default function HarmonyLab({ lab }: HarmonyLabProps) {
   const [isLooping, setIsLooping] = useState(false);
   const loopRef = useRef(false);
 
-  const playChord = useCallback((roman: string, index?: number) => {
-    const chord = CHORDS[roman];
-    if (!chord) return;
-    recordActivity?.(1);
-    void playClickSound(500, 0.04);
-    chord.notes.forEach((freq, i) => {
-      setTimeout(() => void playPianoNote(freq, 0.6), i * 40);
-    });
-    if (index !== undefined) setPlayingIndex(index);
-  }, [recordActivity]);
+  const progressionRef = useRef(progression);
+  progressionRef.current = progression;
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const playProgression = useCallback(async () => {
-    loopRef.current = true;
-    setIsLooping(true);
-    const loop = async (i: number) => {
-      if (!loopRef.current) return;
-      setPlayingIndex(i);
-      const roman = progression[i];
-      const chord = CHORDS[roman];
-      if (chord) {
-        chord.notes.forEach((freq, j) => {
-          setTimeout(() => void playPianoNote(freq, 0.5), j * 35);
-        });
-      }
-      await new Promise((r) => setTimeout(r, 800));
-      const next = (i + 1) % progression.length;
-      if (loopRef.current) loop(next);
-    };
-    loop(0);
-  }, [progression]);
+  const strike = useCallback((roman: string, length: number) => {
+    const chord = CHORDS[roman];
+    // A bass note an octave down makes the root clear. The notes land together on the audio clock.
+    if (chord) void playEvents([chord.notes[0]! / 2, ...chord.notes].map((freq, i) => ({ at: i * 0.012, sound: { kind: "piano", freq, gain: 0.5, dur: length } })), 0.03);
+  }, []);
 
   const stopLoop = useCallback(() => {
     loopRef.current = false;
+    if (timer.current) clearTimeout(timer.current);
+    stopAllAudio();
     setIsLooping(false);
     setPlayingIndex(-1);
   }, []);
 
+  // Leaving the page used to leave the loop playing.
+  useEffect(() => stopLoop, [stopLoop]);
+
+  const playChord = useCallback((roman: string, index?: number) => {
+    recordActivity?.(1);
+    strike(roman, 1.4);
+    if (index !== undefined) setPlayingIndex(index);
+  }, [recordActivity, strike]);
+
+  const playProgression = useCallback(() => {
+    recordActivity?.(1);
+    loopRef.current = true;
+    setIsLooping(true);
+    const step = (i: number) => {
+      if (!loopRef.current) return;
+      setPlayingIndex(i);
+      strike(progressionRef.current[i] ?? "I", 1.1);
+      timer.current = setTimeout(() => step((i + 1) % progressionRef.current.length), 1000);
+    };
+    step(0);
+  }, [recordActivity, strike]);
+
   const loadMood = (mood: Mood) => {
     setProgression([...MOOD_PROGRESSIONS[mood]]);
-    void playClickSound(600, 0.05);
   };
 
   const cycleChord = (slotIndex: number) => {
@@ -152,7 +154,8 @@ export default function HarmonyLab({ lab }: HarmonyLabProps) {
             <button
               key={i}
               onClick={() => cycleChord(i)}
-              className="w-8 h-8 rounded-lg text-sm transition-colors"
+              aria-label={`Change chord ${i + 1}, now ${progression[i]}`}
+              className="h-11 w-11 rounded-lg text-sm transition-colors"
               style={{ background: "var(--bg-elevated)", color: "var(--text-muted)" }}
             >
               ↻
@@ -168,7 +171,7 @@ export default function HarmonyLab({ lab }: HarmonyLabProps) {
             className="w-full py-4 rounded-xl text-white font-bold text-lg"
             style={{ background: "linear-gradient(135deg, var(--accent-coral), #c27458)" }}
         >
-          {isLooping ? "⏹ Stop Loop" : "▶ Play Progression"}
+          {isLooping ? "Stop" : "Play progression"}
         </motion.button>
       </div>
     </div>

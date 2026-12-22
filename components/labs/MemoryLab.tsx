@@ -1,9 +1,10 @@
 "use client";
 
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { playPianoNote, playSuccessSound, playErrorSound, playClickSound } from "@/lib/audio";
+import { playPianoNote, playSuccessSound, playErrorSound, playClickSound, stopAllAudio, getPlaybackGeneration, waitForAudio } from "@/lib/audio";
 import { useLabActivity } from "@/components/LabSessionContext";
+import { recordLabQuizScore } from "@/lib/sessionProgress";
 import type { Lab } from "@/lib/labs";
 
 interface MemoryLabProps {
@@ -32,18 +33,24 @@ export default function MemoryLab({ lab }: MemoryLabProps) {
   const [message, setMessage] = useState<string | null>(null);
 
   const playSequence = useCallback(async (seq: number[]) => {
+    stopAllAudio();
+    const generation = getPlaybackGeneration();
     setPhase("playing");
     for (let i = 0; i < seq.length; i++) {
       const note = NOTES[seq[i]!]!;
       setHighlight(seq[i]!);
       await playPianoNote(note.freq, 0.4);
-      await new Promise((r) => setTimeout(r, 500));
+      await waitForAudio(500);
+      if (generation !== getPlaybackGeneration()) return;
       setHighlight(null);
-      await new Promise((r) => setTimeout(r, 150));
+      await waitForAudio(150);
+      if (generation !== getPlaybackGeneration()) return;
     }
     setPhase("input");
     setUserInput([]);
   }, []);
+
+  useEffect(() => () => stopAllAudio(), []);
 
   const startRound = useCallback(() => {
     recordActivity?.(1);
@@ -68,7 +75,11 @@ export default function MemoryLab({ lab }: MemoryLabProps) {
     const expected = sequence[next.length - 1];
     if (index !== expected) {
       setPhase("result");
-      setMessage("Wrong note — try again!");
+      const right = next.length - 1;
+      setMessage(`${right} of ${sequence.length} right. It was ${sequence.map((n) => NOTES[n]!.label).join(" ")}.`);
+      // Remembering 7 notes is about the usual limit, so that counts as 100.
+      recordLabQuizScore("memory", (100 * right) / 7);
+      setLevel((l) => Math.max(3, l - 1));
       void playErrorSound();
       return;
     }
@@ -77,7 +88,8 @@ export default function MemoryLab({ lab }: MemoryLabProps) {
       setPhase("result");
       setScore((s) => s + level * 10);
       setLevel((l) => Math.min(l + 1, 8));
-      setMessage(`Level ${level} complete!`);
+      recordLabQuizScore("memory", (100 * sequence.length) / 7);
+      setMessage(`All ${sequence.length} right. The next one is longer.`);
       void playSuccessSound();
     }
   }, [phase, userInput, sequence, level, recordActivity]);
@@ -95,7 +107,7 @@ export default function MemoryLab({ lab }: MemoryLabProps) {
         </motion.div>
 
         <div className="flex justify-center gap-4 text-sm">
-          <span style={{ color: "var(--text-muted)" }}>Level: <strong style={{ color: "var(--accent-teal)" }}>{level}</strong></span>
+          <span style={{ color: "var(--text-muted)" }}>Notes: <strong style={{ color: "var(--accent-teal)" }}>{level}</strong></span>
           <span style={{ color: "var(--text-muted)" }}>Score: <strong style={{ color: "var(--accent-amber)" }}>{score}</strong></span>
         </div>
 
@@ -143,7 +155,7 @@ export default function MemoryLab({ lab }: MemoryLabProps) {
                 opacity: phase === "playing" ? 0.6 : 1,
               }}
             >
-              {phase === "idle" ? "Start Game" : phase === "playing" ? "Listen..." : "Play Again"}
+              {phase === "idle" ? "Start" : phase === "playing" ? "Listen" : "Next melody"}
             </motion.button>
           </div>
         </motion.div>

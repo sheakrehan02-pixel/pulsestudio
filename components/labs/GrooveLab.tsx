@@ -4,7 +4,7 @@ import { useState, useCallback, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { playClickSound, playKick, playSnare, playHiHat, playSuccessSound, playErrorSound } from "@/lib/audio";
 import { useLabActivity } from "@/components/LabSessionContext";
-import { recordLabQuizScore } from "@/lib/sessionProgress";
+import { useQuizTally } from "@/lib/useQuizTally";
 import { quizOptions as pickOptions } from "@/lib/timing";
 import type { Lab } from "@/lib/labs";
 
@@ -56,6 +56,7 @@ function playGrooveBeat(beatIndex: number, groove: typeof GROOVES[0]) {
 
 export default function GrooveLab({ lab }: GrooveLabProps) {
   const recordActivity = useLabActivity();
+  const tally = useQuizTally("groove");
   const [mode, setMode] = useState<Mode>("feel");
   const [activeGroove, setActiveGroove] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -108,6 +109,7 @@ export default function GrooveLab({ lab }: GrooveLabProps) {
   }, [activeGroove, bpm, recordActivity]);
 
   const newQuizRound = useCallback(() => {
+    tally.nextQuestion();
     const target = Math.floor(Math.random() * GROOVES.length);
     const options = pickOptions(target, GROOVES.length, 3);
     setQuizTarget(target);
@@ -149,6 +151,7 @@ export default function GrooveLab({ lab }: GrooveLabProps) {
     if (quizResult === "correct") return;
     const correct = guess === quizTarget;
     setQuizResult(correct ? "correct" : "wrong");
+    tally.firstTry(correct);
 
     if (correct) {
       const newScore = score + 10;
@@ -156,9 +159,6 @@ export default function GrooveLab({ lab }: GrooveLabProps) {
       void playSuccessSound();
       const nextRound = round + 1;
       setRound(nextRound);
-      if (nextRound >= 5) {
-        recordLabQuizScore("groove", Math.min(100, 40 + newScore));
-      }
       setTimeout(newQuizRound, 1400);
     } else {
       void playErrorSound();

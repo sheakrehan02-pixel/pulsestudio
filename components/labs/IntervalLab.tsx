@@ -4,7 +4,7 @@ import { useState, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { playPianoNote, playSuccessSound, playErrorSound, playClickSound } from "@/lib/audio";
 import { useLabActivity } from "@/components/LabSessionContext";
-import { recordLabQuizScore } from "@/lib/sessionProgress";
+import { useQuizTally } from "@/lib/useQuizTally";
 import type { Lab } from "@/lib/labs";
 
 interface IntervalLabProps {
@@ -29,6 +29,7 @@ function freqFromSemitones(semitones: number) {
 
 export default function IntervalLab({ lab }: IntervalLabProps) {
   const recordActivity = useLabActivity();
+  const tally = useQuizTally("intervals");
   const [target, setTarget] = useState(INTERVALS[3]!);
   const [selected, setSelected] = useState<string | null>(null);
   const [result, setResult] = useState<"correct" | "wrong" | null>(null);
@@ -46,6 +47,7 @@ export default function IntervalLab({ lab }: IntervalLabProps) {
   }, [recordActivity, target]);
 
   const newRound = useCallback(() => {
+    tally.nextQuestion();
     const next = INTERVALS[Math.floor(Math.random() * INTERVALS.length)]!;
     setTarget(next);
     setSelected(null);
@@ -60,12 +62,9 @@ export default function IntervalLab({ lab }: IntervalLabProps) {
     setSelected(name);
     const correct = name === target.name;
     setResult(correct ? "correct" : "wrong");
+    tally.firstTry(correct);
     if (correct) {
-      setScore((s) => {
-        const next = s + 10;
-        if (next % 50 === 0) recordLabQuizScore("intervals", Math.min(100, 30 + next));
-        return next;
-      });
+      setScore((s) => s + 10);
       setStreak((s) => s + 1);
       void playSuccessSound();
       setTimeout(newRound, 1200);

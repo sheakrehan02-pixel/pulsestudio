@@ -1,362 +1,219 @@
 "use client";
 
-import { useState, useRef, useCallback } from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import { playPianoNote, playClickSound, playKick, playSnare, playHiHat, playSuccessSound, playErrorSound } from "@/lib/audio";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { heardTime, loadSounds, playEvents, playSuccessSound, scheduleSound, stopAllAudio } from "@/lib/audio";
+import { challengeGrid, checkGrid, copyGrid, emptyGrid, PRESETS, STEPS, type Grid, type GridCheck, type Row } from "@/lib/patterns";
 import { useLabActivity } from "@/components/LabSessionContext";
-import { recordLabQuizScore } from "@/lib/sessionProgress";
+import { useQuizTally } from "@/lib/useQuizTally";
 import type { Lab } from "@/lib/labs";
 
-interface PatternLabProps {
-  lab: Lab;
-}
-
-type RowType = "kick" | "snare" | "hat" | "melody";
-type Mode = "build" | "challenge";
-
-const ROWS: { type: RowType; label: string; color: string; play: () => void }[] = [
-  { type: "kick", label: "Kick", color: "from-[#e8b84a] to-[#d4a43a]", play: () => void playKick() },
-  { type: "snare", label: "Snare", color: "from-[#d4856a] to-[#c27458]", play: () => void playSnare() },
-  { type: "hat", label: "Hi-Hat", color: "from-[#5a9a8e] to-[#4a8578]", play: () => void playHiHat() },
-  { type: "melody", label: "Melody", color: "from-[#d4856a] to-[#c27458]", play: () => {} },
+const ROWS: { id: Row; label: string; color: string }[] = [
+  { id: "kick", label: "Kick", color: "#8a5a2b" },
+  { id: "snare", label: "Snare", color: "#a3483a" },
+  { id: "hat", label: "Hi-hat", color: "#3f6f66" },
+  { id: "melody", label: "Piano", color: "#4a4038" },
 ];
+// C major pentatonic, so any combination sounds fine together.
+const PENTATONIC = [261.63, 293.66, 329.63, 392, 440, 523.25, 440, 392];
+const soundFor = (r: Row, step: number) =>
+  r === "melody" ? { kind: "piano", freq: PENTATONIC[Math.floor(step / 2) % 8]!, gain: 0.7, dur: 0.6 } : { kind: r };
+const EVERY_SOUND = [...(["kick", "snare", "hat"] as Row[]).map((r) => soundFor(r, 0)), ...PENTATONIC.map((freq) => ({ kind: "piano", freq, gain: 0.7, dur: 0.6 }))];
+const ROUNDS = 3;
 
-const MELODY_NOTES = [261.63, 293.66, 329.63, 349.23, 392, 440, 493.88, 523.25];
-const BEATS = 16;
-
-const PRESETS: { name: string; pattern: boolean[][] }[] = [
-  {
-    name: "Four on Floor",
-    pattern: [
-      [1,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0].map(Boolean),
-      [0,0,0,0,1,0,0,0,0,0,0,0,1,0,0,0].map(Boolean),
-      [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1].map(Boolean),
-      [0,0,1,0,0,0,1,0,0,0,1,0,0,0,1,0].map(Boolean),
-    ],
-  },
-  {
-    name: "Hip-Hop",
-    pattern: [
-      [1,0,0,0,1,0,0,0,1,0,0,0,1,0,0,0].map(Boolean),
-      [0,0,0,0,1,0,0,0,0,0,0,0,1,0,0,0].map(Boolean),
-      [1,0,1,0,1,0,1,0,1,0,1,0,1,0,1,0].map(Boolean),
-      [0,0,0,1,0,0,0,0,0,1,0,0,0,1,0,0].map(Boolean),
-    ],
-  },
-  {
-    name: "House",
-    pattern: [
-      [1,0,0,0,1,0,0,0,1,0,0,0,1,0,0,0].map(Boolean),
-      [0,0,1,0,0,0,1,0,0,0,1,0,0,0,1,0].map(Boolean),
-      [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1].map(Boolean),
-      [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0].map(Boolean),
-    ],
-  },
-  {
-    name: "Breakbeat",
-    pattern: [
-      [1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,0].map(Boolean),
-      [0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0].map(Boolean),
-      [1,0,1,0,1,0,1,0,1,0,1,0,1,0,1,0].map(Boolean),
-      [0,0,0,0,1,0,0,0,0,0,1,0,0,0,0,0].map(Boolean),
-    ],
-  },
-];
-
-function playRow(rowIndex: number, beatIndex: number) {
-  const row = ROWS[rowIndex];
-  if (row.type === "melody") {
-    void playPianoNote(MELODY_NOTES[beatIndex % 8], 0.15);
-  } else {
-    row.play();
-  }
-}
-
-function patternsMatch(a: boolean[][], b: boolean[][]): boolean {
-  for (let r = 0; r < a.length; r++) {
-    for (let c = 0; c < BEATS; c++) {
-      if (!!a[r]?.[c] !== !!b[r]?.[c]) return false;
-    }
-  }
-  return true;
-}
-
-export default function PatternLab({ lab }: PatternLabProps) {
+export default function PatternLab({ lab }: { lab: Lab }) {
   const recordActivity = useLabActivity();
-  const [mode, setMode] = useState<Mode>("build");
-  const [pattern, setPattern] = useState<boolean[][]>(
-    ROWS.map(() => Array(BEATS).fill(false))
-  );
-  const [isPlaying, setIsPlaying] = useState(false);
-  const [currentBeat, setCurrentBeat] = useState(-1);
-  const [bpm, setBpm] = useState(120);
-  const isPlayingRef = useRef(false);
+  const tally = useQuizTally("pattern", ROUNDS);
+  const [mode, setMode] = useState<"build" | "challenge">("build");
+  const [grid, setGrid] = useState<Grid>(emptyGrid);
+  const [bpm, setBpm] = useState(100);
+  const [source, setSource] = useState<"mine" | "target" | null>(null);
+  const [step, setStep] = useState(-1);
+  const [target, setTarget] = useState<Grid | null>(null);
+  const [round, setRound] = useState(1);
+  const [check, setCheck] = useState<GridCheck | null>(null);
+  const [firstTries, setFirstTries] = useState(0);
+  const [tries, setTries] = useState(0);
 
-  const [challengeTarget, setChallengeTarget] = useState<boolean[][] | null>(null);
-  const [challengeName, setChallengeName] = useState("");
-  const [challengeResult, setChallengeResult] = useState<"correct" | "wrong" | null>(null);
-  const [challengeScore, setChallengeScore] = useState(0);
-  const [challengeRound, setChallengeRound] = useState(0);
+  // The player reads these, so edits and tempo changes are heard straight away.
+  const live = useRef({ grid, bpm, target });
+  live.current = { grid, bpm, target };
+  const running = useRef(0);
 
-  const beatInterval = (60 / bpm) * 1000 / 4;
-
-  const toggleCell = useCallback((rowIndex: number, beatIndex: number) => {
-    recordActivity?.(1);
-    void playClickSound(400, 0.04);
-    setPattern((prev) => {
-      const next = prev.map((r, i) =>
-        i === rowIndex ? r.map((v, j) => (j === beatIndex ? !v : v)) : r
-      );
-      return next;
-    });
-    if (!pattern[rowIndex]?.[beatIndex]) {
-      playRow(rowIndex, beatIndex);
-    }
-  }, [pattern, recordActivity]);
-
-  const loadPreset = useCallback((preset: typeof PRESETS[0]) => {
-    void playClickSound(600, 0.06);
-    setPattern(preset.pattern.map((r) => [...r]));
+  const stop = useCallback(() => {
+    running.current += 1;
+    stopAllAudio();
+    setSource(null);
+    setStep(-1);
   }, []);
+  useEffect(() => stop, [stop]);
 
-  const playPattern = useCallback((pat = pattern) => {
-    if (isPlayingRef.current) {
-      isPlayingRef.current = false;
-      setIsPlaying(false);
-      setCurrentBeat(-1);
-      return;
-    }
-    isPlayingRef.current = true;
-    setIsPlaying(true);
-    recordActivity?.(1);
+  const play = useCallback(async (what: "mine" | "target", bars = Infinity) => {
+    stop();
+    const run = running.current;
+    setSource(what);
+    const ctx = await loadSounds(EVERY_SOUND);
+    if (run !== running.current) return;
+    let next = 0;
+    let when = ctx.currentTime + 0.1;
+    const queue: { step: number; when: number }[] = [];
 
-    let beat = 0;
-    const loop = () => {
-      if (!isPlayingRef.current) return;
-      const bi = beat % BEATS;
-      setCurrentBeat(bi);
-      pat.forEach((row, ri) => {
-        if (row[bi]) playRow(ri, bi);
-      });
-      beat++;
-      setTimeout(loop, beatInterval);
-    };
-    loop();
-  }, [pattern, beatInterval, recordActivity]);
-
-  const startChallenge = useCallback(() => {
-    setMode("challenge");
-    setChallengeScore(0);
-    setChallengeRound(0);
-    const preset = PRESETS[Math.floor(Math.random() * PRESETS.length)]!;
-    setChallengeTarget(preset.pattern.map((r) => [...r]));
-    setChallengeName(preset.name);
-    setPattern(ROWS.map(() => Array(BEATS).fill(false)));
-    setChallengeResult(null);
-    setTimeout(() => playPattern(preset.pattern.map((r) => [...r])), 500);
-  }, [playPattern]);
-
-  const checkChallenge = useCallback(() => {
-    if (!challengeTarget) return;
-    recordActivity?.(1);
-    const correct = patternsMatch(pattern, challengeTarget);
-    setChallengeResult(correct ? "correct" : "wrong");
-
-    if (correct) {
-      const newScore = challengeScore + 20;
-      setChallengeScore(newScore);
-      void playSuccessSound();
-      const nextRound = challengeRound + 1;
-      setChallengeRound(nextRound);
-      if (nextRound >= 3) {
-        recordLabQuizScore("pattern", Math.min(100, 50 + newScore));
+    // Place each step a little ahead on the audio clock. A page timer alone drifts.
+    const fill = () => {
+      if (run !== running.current) return;
+      while (when < ctx.currentTime + 0.12 && next < bars * STEPS) {
+        const at = next % STEPS;
+        const g = what === "target" ? live.current.target : live.current.grid;
+        if (g) for (const { id } of ROWS) if (g[id][at]) scheduleSound(when, soundFor(id, at));
+        queue.push({ step: at, when });
+        when += 60 / live.current.bpm / 4;
+        next++;
       }
-      setTimeout(() => {
-        const preset = PRESETS[Math.floor(Math.random() * PRESETS.length)]!;
-        setChallengeTarget(preset.pattern.map((r) => [...r]));
-        setChallengeName(preset.name);
-        setPattern(ROWS.map(() => Array(BEATS).fill(false)));
-        setChallengeResult(null);
-        setTimeout(() => playPattern(preset.pattern.map((r) => [...r])), 400);
-      }, 1500);
-    } else {
-      void playErrorSound();
-    }
-  }, [challengeTarget, pattern, challengeScore, challengeRound, recordActivity, playPattern]);
+      if (next >= bars * STEPS && ctx.currentTime > when + 0.1) {
+        setSource(null);
+        setStep(-1);
+        return;
+      }
+      setTimeout(fill, 25);
+    };
+    const show = () => {
+      if (run !== running.current) return;
+      const now = heardTime();
+      while (queue.length > 1 && queue[1]!.when <= now) queue.shift();
+      if (queue[0] && queue[0].when <= now) setStep(what === "mine" ? queue[0].step : -1);
+      requestAnimationFrame(show);
+    };
+    fill();
+    requestAnimationFrame(show);
+  }, [stop]);
 
-  const clearPattern = useCallback(() => {
-    void playClickSound(300, 0.04);
-    setPattern(ROWS.map(() => Array(BEATS).fill(false)));
-  }, []);
+  const toggle = (r: Row, i: number) => {
+    if (mode === "challenge" && (r === "hat" || r === "melody")) return;
+    recordActivity?.(1);
+    setCheck(null);
+    const on = !grid[r][i];
+    setGrid((g) => ({ ...g, [r]: g[r].map((v, j) => (j === i ? on : v)) }));
+    if (on && !source) void playEvents([{ at: 0, sound: soundFor(r, i) }], 0.01);
+  };
+
+  const ask = (n: number) => {
+    stop();
+    const t = challengeGrid(n);
+    live.current.target = t;
+    setTarget(t);
+    setRound(n);
+    setTries(0);
+    setCheck(null);
+    tally.nextQuestion();
+    setGrid({ ...emptyGrid(), hat: [...t.hat] });
+    void play("target", 2);
+  };
+
+  const submit = () => {
+    if (!target) return;
+    stop();
+    recordActivity?.(1);
+    const c = checkGrid(grid, target);
+    setCheck(c);
+    tally.firstTry(c.right);
+    if (c.right) {
+      if (tries === 0) setFirstTries((n) => n + 1);
+      void playSuccessSound();
+    }
+    setTries((t) => t + 1);
+  };
+
+  const rows = mode === "challenge" ? ROWS.slice(0, 3) : ROWS;
+  const plain = { background: "var(--bg-elevated)", color: "var(--text-secondary)", border: "1px solid var(--border-subtle)" };
+  const strong = { background: "var(--ink)", color: "var(--paper)" };
 
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center p-4 pb-24">
-      <div className="max-w-2xl w-full space-y-6">
-        <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} className="text-center">
-          <h1 className="text-3xl font-display font-semibold" style={{ color: "var(--text-primary)" }}>
-            {lab.name}
-          </h1>
-          <p className="text-sm mt-1" style={{ color: "var(--text-muted)" }}>
-            Build beats like a producer — or match patterns in challenge mode
+    <div className="flex min-h-screen flex-col items-center justify-center p-4 pb-24">
+      <div className="w-full max-w-2xl space-y-6">
+        <div className="text-center">
+          <h1 className="font-display text-3xl font-semibold" style={{ color: "var(--text-primary)" }}>{lab.name}</h1>
+          <p className="mt-1 text-sm" style={{ color: "var(--text-muted)" }}>
+            {mode === "build" ? "One bar, sixteen steps. Change it while it plays." : "Hear a beat, then rebuild the kick and snare."}
           </p>
-        </motion.div>
+        </div>
 
-        <div className="flex gap-2 justify-center">
-          {(["build", "challenge"] as Mode[]).map((m) => (
-            <motion.button
-              key={m}
-              onClick={() => (m === "challenge" ? startChallenge() : setMode("build"))}
-              whileTap={{ scale: 0.97 }}
-              className="px-4 py-2 rounded-full text-sm font-medium capitalize"
-              style={{
-                background: mode === m ? "var(--accent-amber)" : "var(--bg-elevated)",
-                color: mode === m ? "white" : "var(--text-secondary)",
-                border: "1px solid var(--border-subtle)",
-              }}
-            >
-              {m === "build" ? "Build" : "Challenge"}
-            </motion.button>
-          ))}
+        <div className="flex justify-center gap-2">
+          <button className="min-h-11 px-4 text-sm font-medium" aria-pressed={mode === "build"} style={mode === "build" ? strong : plain} onClick={() => { stop(); setMode("build"); setGrid(emptyGrid()); setCheck(null); }}>Build</button>
+          <button className="min-h-11 px-4 text-sm font-medium" aria-pressed={mode === "challenge"} style={mode === "challenge" ? strong : plain} onClick={() => { setMode("challenge"); setFirstTries(0); ask(1); }}>Challenge</button>
         </div>
 
         {mode === "build" && (
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex flex-wrap gap-2">
-            {PRESETS.map((preset) => (
-              <motion.button
-                key={preset.name}
-                onClick={() => loadPreset(preset)}
-                whileHover={{ scale: 1.03 }}
-                whileTap={{ scale: 0.97 }}
-                className="px-3 py-1.5 rounded-lg text-xs font-medium"
-                style={{ background: "var(--bg-elevated)", color: "var(--text-secondary)" }}
-              >
-                {preset.name}
-              </motion.button>
+          <div className="flex flex-wrap justify-center gap-2">
+            {PRESETS.map((p) => (
+              <button key={p.name} className="min-h-11 px-3 text-sm" style={plain} onClick={() => setGrid(copyGrid(p.grid))}>{p.name}</button>
             ))}
-          </motion.div>
+          </div>
         )}
 
-        {mode === "challenge" && challengeTarget && (
-          <motion.div
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="rounded-xl p-4 text-center"
-            style={{ background: "var(--accent-amber-soft)", border: "1px solid rgba(232,184,74,0.3)" }}
-          >
-            <div className="text-sm font-medium" style={{ color: "var(--accent-amber)" }}>
-              Round {Math.min(challengeRound + 1, 3)}/3 · Score: {challengeScore}
-            </div>
-            <p className="text-xs mt-1" style={{ color: "var(--text-secondary)" }}>
-              Listen to &quot;{challengeName}&quot; then recreate it on the grid
-            </p>
-            <button
-              onClick={() => playPattern(challengeTarget.map((r) => [...r]))}
-              className="mt-2 text-xs underline"
-              style={{ color: "var(--accent-amber)" }}
-            >
-              Replay pattern
-            </button>
-          </motion.div>
-        )}
-
-        <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="rounded-2xl p-4 overflow-x-auto"
-          style={{ background: "var(--bg-elevated)", border: "1px solid var(--border-subtle)" }}
-        >
-          <div className="min-w-[520px] space-y-2">
-            {ROWS.map((row, rowIndex) => (
-              <div key={row.type} className="flex items-center gap-2">
-                <div className={`w-14 h-10 rounded-lg bg-gradient-to-r ${row.color} flex items-center justify-center text-white text-xs font-bold shrink-0`}>
-                  {row.label}
-                </div>
-                <div className="flex gap-1 flex-1">
-                  {Array.from({ length: BEATS }).map((_, beatIndex) => (
-                    <motion.button
-                      key={beatIndex}
-                      onClick={() => toggleCell(rowIndex, beatIndex)}
-                      whileHover={{ scale: 1.08 }}
-                      whileTap={{ scale: 0.92 }}
-                      className={`relative h-10 flex-1 min-w-0 rounded-md transition-all ${
-                        pattern[rowIndex]?.[beatIndex] ? `bg-gradient-to-r ${row.color}` : ""
-                      } ${currentBeat === beatIndex && isPlaying ? "ring-2 ring-[var(--accent-amber)]" : ""}`}
-                      style={{ background: !pattern[rowIndex]?.[beatIndex] ? "var(--bg-surface)" : undefined }}
+        <div className="parchment-card overflow-x-auto p-4">
+          <div className="min-w-[540px] space-y-2">
+            {rows.map((r) => (
+              <div key={r.id} className="flex items-center gap-2">
+                <div className="w-14 shrink-0 text-xs font-semibold" style={{ color: r.color }}>{r.label}</div>
+                <div className="flex flex-1">
+                  {Array.from({ length: STEPS }, (_, i) => (
+                    <button
+                      key={i}
+                      onClick={() => toggle(r.id, i)}
+                      disabled={mode === "challenge" && r.id === "hat"}
+                      aria-pressed={grid[r.id][i]}
+                      aria-label={`${r.label}, beat ${Math.floor(i / 4) + 1}, part ${(i % 4) + 1}`}
+                      className="h-10 min-w-0 flex-1"
+                      style={{
+                        marginLeft: i % 4 === 0 && i ? 8 : 2,
+                        background: grid[r.id][i] ? r.color : "var(--bg-surface)",
+                        opacity: mode === "challenge" && r.id === "hat" ? 0.45 : 1,
+                        border: `1px solid ${step === i ? "var(--ink)" : "var(--border-subtle)"}`,
+                        boxShadow: step === i ? "inset 0 0 0 1px var(--ink)" : undefined,
+                      }}
                     />
                   ))}
                 </div>
               </div>
             ))}
+            <div className="flex gap-2 text-[10px]" style={{ color: "var(--text-muted)" }} aria-hidden="true">
+              <div className="w-14 shrink-0" />
+              <div className="flex flex-1">
+                {[1, 2, 3, 4].map((b) => <span key={b} className="flex-1 pl-1">{b}</span>)}
+              </div>
+            </div>
           </div>
-        </motion.div>
-
-        <div className="space-y-2">
-          <div className="flex justify-between text-xs" style={{ color: "var(--text-muted)" }}>
-            <span>BPM: {bpm}</span>
-            <span>{Math.round(beatInterval)}ms per step</span>
-          </div>
-          <input
-            type="range"
-            min={60}
-            max={180}
-            value={bpm}
-            onChange={(e) => setBpm(Number(e.target.value))}
-            className="w-full accent-[var(--accent-amber)]"
-          />
         </div>
 
-        <div className="flex gap-3 justify-center flex-wrap">
-          {mode === "build" ? (
-            <>
-              <motion.button
-                onClick={() => playPattern()}
-                whileHover={{ scale: 1.05 }}
-                whileTap={{ scale: 0.95 }}
-                className="px-6 py-3 rounded-xl text-white font-bold"
-                style={{ background: "linear-gradient(135deg, var(--accent-amber), #d4a43a)" }}
-              >
-                {isPlaying ? "⏹ Stop" : "▶ Play"}
-              </motion.button>
-              <motion.button
-                onClick={clearPattern}
-                whileHover={{ scale: 1.05 }}
-                whileTap={{ scale: 0.95 }}
-                className="px-6 py-3 rounded-xl font-medium"
-                style={{ background: "var(--bg-elevated)", color: "var(--text-secondary)" }}
-              >
-                Clear
-              </motion.button>
-            </>
-          ) : (
-            <motion.button
-              onClick={checkChallenge}
-              disabled={challengeResult !== null}
-              whileHover={{ scale: 1.05 }}
-              whileTap={{ scale: 0.95 }}
-              className="px-8 py-3 rounded-xl text-white font-bold"
-              style={{ background: "var(--ink)" }}
-            >
-              Check Pattern
-            </motion.button>
-          )}
-        </div>
+        <label className="block text-sm" style={{ color: "var(--text-muted)" }}>
+          Tempo: {bpm} BPM
+          <input type="range" min={60} max={160} value={bpm} onChange={(e) => setBpm(Number(e.target.value))} className="mt-2 w-full" />
+        </label>
 
-        <AnimatePresence>
-          {challengeResult && (
-            <motion.p
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              className="text-center text-sm font-medium"
-              style={{ color: challengeResult === "correct" ? "var(--accent-teal)" : "var(--accent-coral)" }}
-            >
-              {challengeResult === "correct"
-                ? challengeRound >= 3
-                  ? "Challenge complete! Great ear for patterns."
-                  : "Perfect match! Next round..."
-                : "Not quite — listen again and adjust"}
-            </motion.p>
-          )}
-        </AnimatePresence>
+        {mode === "build" ? (
+          <div className="flex justify-center gap-3">
+            <button className="min-h-11 px-8 font-semibold" style={strong} onClick={() => { recordActivity?.(1); if (source) stop(); else void play("mine"); }}>{source ? "Stop" : "Play"}</button>
+            <button className="min-h-11 px-6" style={plain} onClick={() => setGrid(emptyGrid())}>Clear</button>
+          </div>
+        ) : (
+          <div className="space-y-3 text-center">
+            <p className="text-sm" style={{ color: "var(--text-muted)" }}>Beat {round} of {ROUNDS}</p>
+            <div className="flex flex-wrap justify-center gap-3">
+              <button className="min-h-11 px-5" style={plain} onClick={() => (source === "target" ? stop() : void play("target", 2))}>{source === "target" ? "Stop" : "Hear the beat"}</button>
+              <button className="min-h-11 px-5" style={plain} onClick={() => (source === "mine" ? stop() : void play("mine", 2))}>{source === "mine" ? "Stop" : "Hear mine"}</button>
+              {!check?.right && <button className="min-h-11 px-6 font-semibold" style={strong} onClick={submit}>Check</button>}
+              {check?.right && round < ROUNDS && <button className="min-h-11 px-6 font-semibold" style={strong} onClick={() => ask(round + 1)}>Next beat</button>}
+              {check?.right && round === ROUNDS && <button className="min-h-11 px-6 font-semibold" style={strong} onClick={() => { setFirstTries(0); ask(1); }}>Play again</button>}
+            </div>
+            <p role="status" className="min-h-5 text-sm" style={{ color: "var(--text-secondary)" }}>
+              {check &&
+                (check.right
+                  ? round === ROUNDS
+                    ? `Done. ${firstTries} of ${ROUNDS} on the first try.`
+                    : "That's the beat."
+                  : [check.missing && `${check.missing} ${check.missing === 1 ? "hit is" : "hits are"} missing`, check.extra && `${check.extra} should not be there`].filter(Boolean).join(", ") + ".")}
+            </p>
+          </div>
+        )}
       </div>
     </div>
   );

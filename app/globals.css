@@ -16,8 +16,8 @@
   --accent-amber: #8a5a22;
   --accent-amber-soft: rgba(138, 90, 34, 0.14);
   --text-primary: #3a2716;
-  --text-secondary: #5c432c;
-  --text-muted: #7a6248;
+  --text-secondary: #4e3823;
+  --text-muted: #604a32;
   --border-subtle: rgba(90, 62, 32, 0.22);
   --border-warm: rgba(122, 84, 36, 0.4);
   --font-display: 'IM Fell English', 'Libre Baskerville', Georgia, serif;
@@ -28,6 +28,10 @@
   box-sizing: border-box;
   padding: 0;
   margin: 0;
+}
+
+input[type="range"] {
+  accent-color: var(--ink);
 }
 
 html,

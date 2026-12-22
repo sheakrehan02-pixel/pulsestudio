@@ -1,5 +1,33 @@
 # Changelog
 
+## December 21, 2026, second pass
+
+**The listening test was wrong, so it is new**
+- The "minor chord" was a diminished chord. Two questions about chord progressions played the same clips whatever they asked. Several drum questions could be answered from the wording alone.
+- Every question is now generated, its answer comes from the sound itself, and the right choice moves around. You must listen before you can answer.
+- The tapping question checks steadiness as well as average speed.
+
+**Scores that mean something**
+- Lab quizzes counted only right answers, so anyone who kept clicking scored 90 or more. They now count first tries.
+- Lab suggestions could put your strongest area first. Fixed.
+- A weekly check no longer pulls down areas it did not ask about.
+- Open but idle tabs no longer earn practice minutes.
+- Streaks follow your own calendar day. They used to roll over at 6 PM Central in winter.
+
+**Labs**
+- Dynamics Lab never changed the volume, only the length of the note, and its quiz gave the answer away on screen. Rebuilt around a reference note.
+- Pattern Lab plays on the audio clock, reacts to edits and tempo while playing, and stops when you leave. "Four on the floor" now has four kicks.
+- Scales Lab quiz froze after one wrong answer. Fixed. "A Minor" started on C, so it is now called C Minor.
+- Sound Design Lab draws the real waveform. The old one was a made-up curve.
+- Memory Lab shows the right notes after a miss.
+- Harmony Lab adds a bass note and stops its loop when you leave.
+
+**Everywhere**
+- Works offline after a first visit. The old service worker never saved anything.
+- You can zoom the page on a phone. Tips and paper scraps no longer cover titles and buttons, and pale text is darker.
+- Profile text describes what was measured and makes no claims about talent.
+- Removed five unused files, including one with a made-up streak.
+
 ## December 21, 2026
 
 **Rhythm Lab, rebuilt**

@@ -46,7 +46,7 @@ export default function SoundIdentityCard({
           className="text-xs uppercase tracking-[0.25em] mb-3 font-medium"
           style={{ color: archetype.accent }}
         >
-          Your Sound Identity
+          For now, you are
         </motion.div>
 
         <motion.h2
@@ -63,10 +63,10 @@ export default function SoundIdentityCard({
           initial={reveal ? { opacity: 0 } : false}
           animate={reveal ? { opacity: 1 } : undefined}
           transition={{ delay: 0.6 }}
-          className={`italic mb-4 ${compact ? "text-sm" : "text-lg"}`}
+          className={`mb-4 ${compact ? "text-sm" : "text-lg"}`}
           style={{ color: archetype.accent }}
         >
-          &ldquo;{archetype.tagline}&rdquo;
+          {archetype.tagline}
         </motion.p>
 
         {!compact && (
@@ -84,20 +84,20 @@ export default function SoundIdentityCard({
         <div className={`grid ${compact ? "grid-cols-1 gap-2" : "grid-cols-2 gap-3"}`}>
           <div
             className="rounded-xl p-3"
-            style={{ background: "rgba(0,0,0,0.2)", border: "1px solid var(--border-subtle)" }}
+            style={{ background: "rgba(58,39,22,0.07)", border: "1px solid var(--border-subtle)" }}
           >
             <div className="text-[10px] uppercase tracking-wider mb-1" style={{ color: "var(--text-muted)" }}>
-              Your Edge
+              Strongest
             </div>
             <div className="text-xs" style={{ color: "var(--text-secondary)" }}>{archetype.edge}</div>
           </div>
           {!compact && (
             <div
               className="rounded-xl p-3"
-              style={{ background: "rgba(0,0,0,0.2)", border: "1px solid var(--border-subtle)" }}
+              style={{ background: "rgba(58,39,22,0.07)", border: "1px solid var(--border-subtle)" }}
             >
               <div className="text-[10px] uppercase tracking-wider mb-1" style={{ color: "var(--text-muted)" }}>
-                Growth Edge
+                Next
               </div>
               <div className="text-xs" style={{ color: "var(--text-secondary)" }}>{archetype.growthEdge}</div>
             </div>

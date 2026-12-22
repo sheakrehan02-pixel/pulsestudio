@@ -11,9 +11,10 @@ const CRUMBS = [
   { src: "/textures/crumbs/crumb-8.png", top: "71%", left: "48%", rotate: -6, width: 30 },
 ];
 
+// Wide screens only. On a phone there is no margin, so the scraps covered text and buttons.
 export default function PaperCrumbs() {
   return (
-    <div className="pointer-events-none fixed inset-0 z-[5] overflow-hidden" aria-hidden>
+    <div className="pointer-events-none fixed inset-0 z-[5] hidden overflow-hidden xl:block" aria-hidden>
       {CRUMBS.map((crumb) => (
         // eslint-disable-next-line @next/next/no-img-element
         <img

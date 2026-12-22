@@ -330,6 +330,81 @@ export async function loadClicks(): Promise<AudioContext> {
   return ctx;
 }
 
+type ClipSound = { kind: string; freq?: number; gain?: number; dur?: number };
+
+const PITCHED: Record<string, { bank: SampleBank; notes: { name: string; midi: number }[] }> = {
+  piano: { bank: pianoBuffers, notes: PIANO_NOTES },
+  violin: { bank: violinBuffers, notes: VIOLIN_NOTES },
+  flute: { bank: fluteBuffers, notes: FLUTE_NOTES },
+  marimba: { bank: marimbaBuffers, notes: MARIMBA_NOTES },
+};
+const PERCUSSION: Record<string, { file: string; gain: number }> = {
+  kick: { file: "kick", gain: 0.95 },
+  snare: { file: "snare", gain: 0.9 },
+  hat: { file: "iowa-hihat", gain: 0.7 },
+  click: { file: "clave", gain: 0.9 },
+};
+
+async function bufferFor(ctx: AudioContext, sound: ClipSound): Promise<{ buffer: AudioBuffer; rate: number; gain: number } | null> {
+  const pitched = PITCHED[sound.kind];
+  if (pitched && sound.freq) {
+    const sample = nearestNote(sound.freq, pitched.notes);
+    const buffer = await loadOne(ctx, pitched.bank, sample.name, `/samples/${sound.kind}/${sample.name}.mp3`);
+    return buffer && { buffer, rate: sound.freq / frequencyFromMidi(sample.midi), gain: sound.gain ?? 0.9 };
+  }
+  const perc = PERCUSSION[sound.kind];
+  if (!perc) return null;
+  const buffer = await loadOne(ctx, percBuffers, perc.file, `/samples/percussion/${perc.file}.mp3`);
+  return buffer && { buffer, rate: 1, gain: sound.gain ?? perc.gain };
+}
+
+/**
+ * Load every sound first, then place them all on the audio clock.
+ * Returns the clock time at which the clip starts, or null if it was cancelled.
+ */
+export async function playEvents(events: { at: number; sound: ClipSound }[], lead = 0.08): Promise<number | null> {
+  const generation = playbackGeneration;
+  const ctx = await unlockAudio();
+  const ready = await Promise.all(events.map((e) => bufferFor(ctx, e.sound)));
+  if (generation !== playbackGeneration) return null;
+  const start = ctx.currentTime + lead;
+  events.forEach((e, i) => {
+    const r = ready[i];
+    if (r) playBuffer(ctx, r.buffer, { when: start + e.at, rate: r.rate, gain: r.gain, duration: e.sound.dur });
+  });
+  lastPlay = `clip:${events.length}`;
+  return start;
+}
+
+const readySounds = new Map<string, { buffer: AudioBuffer; rate: number; gain: number }>();
+const soundKey = (s: ClipSound) => `${s.kind}:${s.freq ?? ""}:${s.gain ?? ""}`;
+
+/** Load sounds so scheduleSound() can place them without waiting. */
+export async function loadSounds(sounds: ClipSound[]): Promise<AudioContext> {
+  const ctx = await unlockAudio();
+  await Promise.all(
+    sounds.map(async (s) => {
+      if (readySounds.has(soundKey(s))) return;
+      const r = await bufferFor(ctx, s);
+      if (r) readySounds.set(soundKey(s), r);
+    })
+  );
+  return ctx;
+}
+
+/** Queue a loaded sound at an exact audio-clock time. */
+export function scheduleSound(when: number, sound: ClipSound): void {
+  const r = readySounds.get(soundKey(sound));
+  if (r) playBuffer(getContext(), r.buffer, { when, rate: r.rate, gain: r.gain, duration: sound.dur });
+}
+
+/** The last moments of real output, for drawing. Values run from -1 to 1. */
+export function readWaveform(into: Float32Array<ArrayBuffer>): boolean {
+  if (!analyser) return false;
+  analyser.getFloatTimeDomainData(into);
+  return true;
+}
+
 /** Queue a click at an exact audio-clock time. Call loadClicks() first. */
 export function scheduleClick(when: number, sound: "woodblock" | "clave" = "clave", gain = 0.9): void {
   const buffer = percBuffers.get(sound);
@@ -412,20 +487,6 @@ export async function playHiHat() {
   }
   playBuffer(ctx, fallback, { gain: 0.7, duration: 0.28 });
   lastPlay = iowa ? "iowa-hihat" : "hihat";
-}
-
-export async function playWaveNote(
-  frequency: number,
-  waveType: OscillatorType = "sine",
-  duration = 0.4,
-  volume = 0.25
-) {
-  void volume;
-  if (waveType === "sine" || waveType === "triangle") {
-    await playFluteNote(frequency, duration);
-    return;
-  }
-  await playViolinNote(frequency, duration);
 }
 
 export async function playMetronomeBeats(bpm: number, count: number, onBeat?: (i: number) => void) {

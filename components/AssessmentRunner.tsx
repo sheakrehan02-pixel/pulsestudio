@@ -6,27 +6,33 @@ import {
   type AssessmentQuestion,
   type SkillScores,
   computeScoresFromAnswers,
-  getDefaultSkillScores,
 } from "@/lib/assessment";
 import {
   playClickSound,
   playPianoNote,
-  playWaveNote,
   playSuccessSound,
   playErrorSound,
-  playKick,
-  playSnare,
+  playEvents,
   stopAllAudio,
-  getPlaybackGeneration,
   waitForAudio,
+  getPlaybackGeneration,
 } from "@/lib/audio";
+
+const MEMORY_NOTES = [
+  { label: "C", freq: 261.63 },
+  { label: "D", freq: 293.66 },
+  { label: "E", freq: 329.63 },
+  { label: "F", freq: 349.23 },
+  { label: "G", freq: 392 },
+  { label: "A", freq: 440 },
+];
 import { tapProps } from "@/lib/tapProps";
 
 interface AssessmentRunnerProps {
   questions: AssessmentQuestion[];
   title: string;
   subtitle: string;
-  onComplete: (scores: SkillScores, answers: Record<string, { correct: boolean; accuracy?: number }>) => void;
+  onComplete: (scores: Partial<SkillScores>, answers: Record<string, { correct: boolean; accuracy?: number }>) => void;
 }
 
 export default function AssessmentRunner({
@@ -42,7 +48,9 @@ export default function AssessmentRunner({
   const [rhythmTaps, setRhythmTaps] = useState<number[]>([]);
   const [memoryInput, setMemoryInput] = useState<number[]>([]);
   const [playing, setPlaying] = useState(false);
-  const tapStartRef = useRef<number>(0);
+  const [nowPlaying, setNowPlaying] = useState<number | null>(null);
+  const [heard, setHeard] = useState(false);
+  const answered = useRef(false);
 
   useEffect(() => {
     return () => {
@@ -62,6 +70,10 @@ export default function AssessmentRunner({
       setFeedback(null);
       setRhythmTaps([]);
       setMemoryInput([]);
+      setHeard(false);
+      setNowPlaying(null);
+      setPlaying(false);
+      answered.current = false;
 
       if (step + 1 >= questions.length) {
         const result = computeScoresFromAnswers(questions, next);
@@ -77,164 +89,86 @@ export default function AssessmentRunner({
     if (!q) return;
     stopAllAudio();
     const generation = getPlaybackGeneration();
-    const stillCurrent = () => generation === getPlaybackGeneration();
+    const current = () => generation === getPlaybackGeneration();
     setPlaying(true);
-    void playClickSound(500, 0.04);
+    setMemoryInput([]);
 
-    if (q.type === "pitch-choice" && q.meta) {
-      const { freqA, freqB, waveA, waveB, freq, type } = q.meta as Record<string, unknown>;
-      if (type === "scale-major-minor") {
-        const major = [261.63, 293.66, 329.63, 349.23, 392];
-        const minor = [261.63, 293.66, 311.13, 349.23, 392];
-        for (const f of major) {
-          if (!stillCurrent()) return;
-          await playPianoNote(f, 0.45);
-          await waitForAudio(280);
-        }
-        await waitForAudio(700);
-        for (const f of minor) {
-          if (!stillCurrent()) return;
-          await playPianoNote(f, 0.45);
-          await waitForAudio(280);
-        }
-      } else if (waveA && waveB) {
-        await playWaveNote(freq as number, waveA as OscillatorType, 0.5);
-        await waitForAudio(700);
-        if (!stillCurrent()) return;
-        await playWaveNote(freq as number, waveB as OscillatorType, 0.5);
-      } else {
-        await playPianoNote(freqA as number, 0.7);
-        await waitForAudio(700);
-        if (!stillCurrent()) return;
-        await playPianoNote(freqB as number, 0.7);
+    if (q.type === "clips") {
+      const clips = q.clips ?? [];
+      for (let i = 0; i < clips.length; i++) {
+        setNowPlaying(i);
+        await playEvents(clips[i]!.events);
+        if (!current()) return;
+        await waitForAudio((clips[i]!.length + 0.45) * 1000);
+        if (!current()) return;
       }
-    } else if (q.type === "interval-choice" && q.meta) {
-      const { root, interval } = q.meta as { root: number; interval: number };
-      await playPianoNote(root, 0.7);
-      await waitForAudio(600);
-      if (!stillCurrent()) return;
-      await playPianoNote(root * Math.pow(2, interval / 12), 0.7);
-    } else if (q.type === "tempo-choice" && q.meta) {
-      const { bpmA, bpmB } = q.meta as { bpmA: number; bpmB: number };
-      for (let i = 0; i < 4; i++) {
-        if (!stillCurrent()) return;
-        void playClickSound(900, 0.06);
-        await waitForAudio((60 / bpmA) * 1000);
-      }
-      await waitForAudio(500);
-      for (let i = 0; i < 4; i++) {
-        if (!stillCurrent()) return;
-        void playClickSound(700, 0.06);
-        await waitForAudio((60 / bpmB) * 1000);
-      }
-    } else if (q.type === "harmony-mood" && q.meta) {
-      const moodType = (q.meta as { type?: string }).type;
-      if (moodType === "progression") {
-        await playPianoNote(261.63, 0.6);
-        await waitForAudio(500);
-        if (!stillCurrent()) return;
-        await playPianoNote(392, 0.6);
-        await waitForAudio(500);
-        if (!stillCurrent()) return;
-        await playPianoNote(261.63, 0.7);
-        await waitForAudio(900);
-        if (!stillCurrent()) return;
-        await playPianoNote(261.63, 0.6);
-        await waitForAudio(500);
-        if (!stillCurrent()) return;
-        await playPianoNote(311.13, 0.6);
-        await waitForAudio(500);
-        if (!stillCurrent()) return;
-        await playPianoNote(349.23, 0.7);
-      } else {
-        await playPianoNote(261.63, 0.7);
-        await waitForAudio(400);
-        if (!stillCurrent()) return;
-        await playPianoNote(329.63, 0.7);
-        await waitForAudio(400);
-        if (!stillCurrent()) return;
-        await playPianoNote(392, 0.7);
-        await waitForAudio(800);
-        if (!stillCurrent()) return;
-        await playPianoNote(246.94, 0.7);
-        await waitForAudio(400);
-        if (!stillCurrent()) return;
-        await playPianoNote(293.66, 0.7);
-        await waitForAudio(400);
-        if (!stillCurrent()) return;
-        await playPianoNote(349.23, 0.7);
-      }
-    } else if (q.type === "pattern-choice" && q.meta) {
-      const pattern = q.meta.pattern as number[];
-      for (let i = 0; i < pattern.length; i++) {
-        if (!stillCurrent()) return;
-        if (pattern[i]) {
-          i % 2 === 0 ? void playKick() : void playSnare();
-        }
-        await waitForAudio(400);
-      }
-    } else if (q.type === "memory-sequence" && q.meta) {
-      const { notes, baseFreq } = q.meta as { notes: number[]; baseFreq: number };
-      const freqs = [baseFreq, baseFreq * 1.122, baseFreq * 1.26, baseFreq * 1.335, baseFreq * 1.498, baseFreq * 1.682];
-      for (const n of notes) {
-        if (!stillCurrent()) return;
-        await playPianoNote(freqs[n]!, 0.5);
-        await waitForAudio(500);
-      }
-    } else if (q.type === "rhythm-tap" && q.meta) {
+    } else if (q.type === "memory-sequence") {
+      const { notes } = q.meta as { notes: number[] };
+      await playEvents(notes.map((n, i) => ({ at: i * 0.6, sound: { kind: "piano", freq: MEMORY_NOTES[n]!.freq, dur: 0.6 } })));
+      if (!current()) return;
+      await waitForAudio(notes.length * 600 + 150);
+      if (!current()) return;
+    } else {
       const { bpm } = q.meta as { bpm: number };
-      tapStartRef.current = Date.now();
-      for (let i = 0; i < 4; i++) {
-        if (!stillCurrent()) return;
-        void playClickSound(900, 0.08);
-        await waitForAudio((60 / bpm) * 1000);
-      }
+      await playEvents(Array.from({ length: 6 }, (_, i) => ({ at: (i * 60) / bpm, sound: { kind: "click" } })));
+      if (!current()) return;
+      await waitForAudio((6 * 60000) / bpm);
+      if (!current()) return;
     }
-
-    if (stillCurrent()) setPlaying(false);
+    setNowPlaying(null);
+    setPlaying(false);
+    setHeard(true);
   }, [q]);
 
+  /** One answer per question, however fast someone clicks. */
+  const settle = (answer: { correct: boolean; accuracy?: number }, message: string) => {
+    if (answered.current) return;
+    answered.current = true;
+    setFeedback(message);
+    answer.correct ? void playSuccessSound() : void playErrorSound();
+    setTimeout(() => advance(answer), 1300);
+  };
+
   const handleChoice = (index: number) => {
+    if (!q || !heard || answered.current) return;
+    stopAllAudio();
+    setPlaying(false);
+    setNowPlaying(null);
     setSelected(index);
-    const correct = index === q?.correctIndex;
-    setFeedback(correct ? "Correct!" : "Not quite — that's okay!");
-    correct ? void playSuccessSound() : void playErrorSound();
-    setTimeout(() => advance({ correct }), 900);
+    const correct = index === q.correctIndex;
+    settle({ correct }, correct ? "Correct." : `Not this time. It was: ${q.options?.[q.correctIndex ?? 0]}.`);
   };
 
   const handleRhythmTap = () => {
-    const now = performance.now();
-    const taps = [...rhythmTaps, now];
+    if (!q || !heard || answered.current) return;
+    const taps = [...rhythmTaps, performance.now()];
     setRhythmTaps(taps);
     void playClickSound(700, 0.05);
-
-    if (taps.length >= 6) {
-      const meta = q?.meta as { bpm: number } | undefined;
-      const targetInterval = meta ? (60 / meta.bpm) * 1000 : 666;
-      const intervals: number[] = [];
-      for (let i = 1; i < taps.length; i++) intervals.push(taps[i]! - taps[i - 1]!);
-      const avg = intervals.reduce((a, b) => a + b, 0) / intervals.length;
-      const accuracy = Math.max(0, 1 - Math.abs(avg - targetInterval) / targetInterval);
-      const correct = accuracy > 0.9;
-      correct ? void playSuccessSound() : void playErrorSound();
-      setFeedback(correct ? "Great timing!" : "Keep practicing rhythm!");
-      setTimeout(() => advance({ correct, accuracy }), 900);
-    }
+    if (taps.length < 8) return;
+    const target = 60000 / (q.meta as { bpm: number }).bpm;
+    const gaps = taps.slice(1).map((t, i) => t - taps[i]!);
+    const mean = gaps.reduce((a, b) => a + b, 0) / gaps.length;
+    // Judge the pulse and its steadiness. An average alone would pass uneven taps.
+    const drift = Math.abs(mean - target) / target;
+    const wobble = Math.sqrt(gaps.reduce((a, g) => a + (g - mean) ** 2, 0) / (gaps.length - 1)) / target;
+    const correct = drift < 0.08 && wobble < 0.12;
+    const message = correct
+      ? "Steady, and at the right speed."
+      : drift >= 0.08
+        ? `You were ${mean < target ? "faster" : "slower"} than the beat.`
+        : "Right speed, but the gaps were uneven.";
+    settle({ correct, accuracy: Math.max(0, 1 - drift - wobble) }, message);
   };
 
   const handleMemoryTap = (index: number) => {
-    const meta = q?.meta as { notes: number[]; baseFreq: number } | undefined;
-    if (!meta) return;
-    const freqs = [meta.baseFreq, meta.baseFreq * 1.122, meta.baseFreq * 1.26, meta.baseFreq * 1.335, meta.baseFreq * 1.498, meta.baseFreq * 1.682];
-    void playPianoNote(freqs[index]!, 0.3);
+    if (!q || !heard || playing || answered.current) return;
+    const { notes } = q.meta as { notes: number[] };
+    void playPianoNote(MEMORY_NOTES[index]!.freq, 0.3);
     const next = [...memoryInput, index];
     setMemoryInput(next);
-
-    if (next.length === meta.notes.length) {
-      const correct = next.every((n, i) => n === meta.notes[i]);
-      correct ? void playSuccessSound() : void playErrorSound();
-      setTimeout(() => advance({ correct }), 900);
-    }
+    if (next.length < notes.length) return;
+    const correct = next.every((n, i) => n === notes[i]);
+    settle({ correct }, correct ? "Every note right." : `It was ${notes.map((n) => MEMORY_NOTES[n]!.label).join(" ")}.`);
   };
 
   if (!q) return null;
@@ -251,6 +185,7 @@ export default function AssessmentRunner({
           <motion.div
             className="h-full rounded-full"
             style={{ background: "var(--brass)" }}
+            initial={{ width: 0 }}
             animate={{ width: `${progress}%` }}
             transition={{ duration: 0.4 }}
           />
@@ -286,7 +221,7 @@ export default function AssessmentRunner({
                   border: "1px solid var(--border-warm)",
                 }}
               >
-                {playing ? "Playing..." : "▶ Play Audio"}
+                {playing ? ((q.clips?.length ?? 1) > 1 ? `Playing clip ${(nowPlaying ?? 0) + 1} of ${q.clips!.length}` : "Playing") : heard ? "Play again" : "Play"}
               </motion.button>
             )}
 
@@ -294,10 +229,11 @@ export default function AssessmentRunner({
               <>
                 <motion.button
                   onClick={() => void playQuestionAudio()}
-                  className="w-full py-2 rounded-xl text-sm"
+                  disabled={playing}
+                  className="w-full py-3 rounded-xl text-sm font-medium"
                   style={{ background: "var(--bg-elevated)", color: "var(--text-secondary)" }}
                 >
-                  ▶ Hear the beat first
+                  {playing ? "Listen" : heard ? "Hear it again" : "Hear the beat first"}
                 </motion.button>
                 <motion.button
                   {...tapProps(handleRhythmTap)}
@@ -305,7 +241,7 @@ export default function AssessmentRunner({
                   className="w-full py-8 rounded-2xl text-2xl font-bold text-white"
                   style={{ background: "var(--ink)", color: "var(--paper)" }}
                 >
-                  TAP ({rhythmTaps.length}/6)
+                  {heard ? `Tap (${rhythmTaps.length} of 8)` : "Listen first"}
                 </motion.button>
               </>
             )}
@@ -314,13 +250,18 @@ export default function AssessmentRunner({
               <>
                 <motion.button
                   onClick={() => void playQuestionAudio()}
-                  className="w-full py-2 rounded-xl text-sm mb-2"
+                  disabled={playing}
+                  className="w-full py-3 rounded-xl text-sm font-medium mb-2"
                   style={{ background: "var(--bg-elevated)", color: "var(--text-secondary)" }}
                 >
-                  ▶ Replay melody
+                  {playing ? "Listen" : heard ? "Play it again" : "Play the melody"}
                 </motion.button>
+                {/* The first note is given, so this tests memory for the tune and not perfect pitch. */}
+                <p className="text-center text-xs" style={{ color: "var(--text-muted)" }}>
+                  It starts on {MEMORY_NOTES[(q.meta as { startsOn: number }).startsOn]!.label}. You have entered {memoryInput.length} of {(q.meta as { notes: number[] }).notes.length}.
+                </p>
                 <div className="grid grid-cols-3 gap-2">
-                  {["C", "D", "E", "F", "G", "A"].map((label, i) => (
+                  {MEMORY_NOTES.map(({ label }, i) => (
                     <motion.button
                       key={label}
                       onClick={() => handleMemoryTap(i)}
@@ -341,6 +282,7 @@ export default function AssessmentRunner({
                   <motion.button
                     key={opt}
                     onClick={() => handleChoice(i)}
+                    disabled={!heard}
                     whileHover={{ scale: 1.02 }}
                     whileTap={{ scale: 0.98 }}
                     className="w-full py-4 px-5 rounded-xl text-left font-medium transition-all"
@@ -351,6 +293,7 @@ export default function AssessmentRunner({
                           : "var(--bg-elevated)",
                       border: `1px solid ${selected === i ? "var(--accent-teal)" : "var(--border-subtle)"}`,
                       color: "var(--text-primary)",
+                      opacity: heard ? 1 : 0.5,
                     }}
                   >
                     {opt}
@@ -363,8 +306,9 @@ export default function AssessmentRunner({
               <motion.p
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
+                role="status"
                 className="text-center text-sm font-medium"
-                style={{ color: "var(--accent-amber)" }}
+                style={{ color: "var(--ink)" }}
               >
                 {feedback}
               </motion.p>
@@ -394,14 +338,13 @@ export function AssessmentResults({
         animate={{ opacity: 1, scale: 1 }}
         className="max-w-md w-full space-y-6 text-center"
       >
-        <div className="text-5xl mb-2">🎵</div>
         <h1 className="text-3xl font-display font-semibold" style={{ color: "var(--text-primary)" }}>
-          {isWeekly ? "Weekly Check Complete!" : "Your Skill Profile"}
+          {isWeekly ? "Weekly check" : "Your Skill Profile"}
         </h1>
         <p style={{ color: "var(--text-secondary)" }}>
           {isWeekly
-            ? "Here's how you've grown this week."
-            : "We've mapped your strengths and areas to grow."}
+            ? "A short quiz moves around from week to week. Look at the trend, not one number."
+            : "A first estimate from two questions per area. It sharpens as you practise."}
         </p>
 
         <div className="space-y-3 text-left">

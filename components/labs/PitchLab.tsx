@@ -6,6 +6,7 @@ import { playPianoNote } from "@/lib/audio";
 import ClickablePiano from "@/components/ClickablePiano";
 import { useLabActivity } from "@/components/LabSessionContext";
 import type { Lab } from "@/lib/labs";
+import { useQuizTally } from "@/lib/useQuizTally";
 
 interface PitchLabProps {
   lab: Lab;
@@ -37,6 +38,7 @@ const BLACK_KEY_HEIGHT = 110;
 
 export default function PitchLab({ lab }: PitchLabProps) {
   const recordActivity = useLabActivity();
+  const tally = useQuizTally("pitch");
   const [mode, setMode] = useState<Mode>("explore");
   const [activeKeys, setActiveKeys] = useState<Set<string>>(new Set());
   const [lastPlayed, setLastPlayed] = useState<string | null>(null);
@@ -61,14 +63,17 @@ export default function PitchLab({ lab }: PitchLabProps) {
         const key = PIANO_KEYS.find((k) => k.note === note);
         if (key && Math.abs(key.frequency - targetNote.frequency) < 1) {
           setFound(true);
+          tally.firstTry(true);
           setTimeout(() => {
             const next = PIANO_KEYS[Math.floor(Math.random() * PIANO_KEYS.length)]!;
             setTargetNote(next);
+            tally.nextQuestion();
             setFound(null);
             void playPianoNote(next.frequency, 0.5);
           }, 800);
         } else {
           setFound(false);
+          tally.firstTry(false);
           setTimeout(() => setFound(null), 600);
         }
       }
@@ -77,6 +82,7 @@ export default function PitchLab({ lab }: PitchLabProps) {
   );
 
   const startFindMode = useCallback(() => {
+    tally.nextQuestion();
     setMode("find");
     const next = PIANO_KEYS[Math.floor(Math.random() * PIANO_KEYS.length)]!;
     setTargetNote(next);
