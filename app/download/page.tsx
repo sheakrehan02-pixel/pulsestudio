@@ -4,11 +4,17 @@ import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { playClickSound } from "@/lib/audio";
+import { isNative } from "@/lib/native";
 
 export default function DownloadPage() {
   const router = useRouter();
   const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
   const [isInstallable, setIsInstallable] = useState(false);
+
+  useEffect(() => {
+    // Nothing to install inside the installed app.
+    if (isNative()) router.replace("/labs");
+  }, [router]);
 
   useEffect(() => {
     const handler = (e: Event) => {
@@ -44,7 +50,7 @@ export default function DownloadPage() {
             className="text-4xl md:text-5xl font-display font-semibold mb-4"
             style={{ color: "var(--text-primary)" }}
           >
-            Get Music Lab
+            Get PulseStudio
           </h1>
           <p style={{ color: "var(--text-secondary)" }}>
             Use in browser or install for the best experience
@@ -72,7 +78,7 @@ export default function DownloadPage() {
               className="text-sm mb-4"
               style={{ color: "var(--text-secondary)" }}
             >
-              No download needed. Open Music Lab directly in your browser.
+              No download needed. Open PulseStudio directly in your browser.
             </p>
             <motion.button
               onClick={() => {
@@ -87,7 +93,7 @@ export default function DownloadPage() {
                   "var(--ink)",
               }}
             >
-              Open Music Lab →
+              Open PulseStudio →
             </motion.button>
           </motion.div>
 
@@ -111,7 +117,7 @@ export default function DownloadPage() {
                 className="text-sm mb-4"
                 style={{ color: "var(--text-secondary)" }}
               >
-                Add Music Lab to your device for a full app experience.
+                Add PulseStudio to your device for a full app experience.
               </p>
               <motion.button
                 onClick={handleInstall}
@@ -120,7 +126,7 @@ export default function DownloadPage() {
                 className="w-full py-4 text-white font-semibold rounded-xl"
                 style={{ background: "var(--accent-teal)" }}
               >
-                Install Music Lab
+                Install PulseStudio
               </motion.button>
             </motion.div>
           )}

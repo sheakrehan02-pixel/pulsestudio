@@ -8,6 +8,7 @@ import { SOUND_ARCHETYPES } from "@/lib/soundIdentity";
 import { PHOTOS } from "@/lib/media";
 import PhotoBackdrop from "@/components/PhotoBackdrop";
 import ClickablePiano from "@/components/ClickablePiano";
+import { APP_NAME } from "@/lib/brand";
 import SiteFooter from "@/components/SiteFooter";
 
 export default function LandingPage() {
@@ -45,7 +46,7 @@ export default function LandingPage() {
             <p className="text-[11px] uppercase tracking-[0.28em]" style={{ color: "var(--brass)" }}>
               A paper practice book
             </p>
-            <h1 className="sheet-title mt-2 font-display text-5xl leading-none md:text-7xl">Music Lab</h1>
+            <h1 className="sheet-title mt-2 font-display text-[2.7rem] leading-none sm:text-5xl md:text-7xl">{APP_NAME}</h1>
           </div>
           <button
             onClick={() => go("/credits")}
@@ -112,7 +113,7 @@ export default function LandingPage() {
             <div className="parchment-card overflow-hidden p-3">
               <ClickablePiano />
               <p className="mt-3 text-xs" style={{ color: "var(--text-muted)" }}>
-                Paper-cut keys made from a real piano photograph. Click one to hear the Steinway sample.
+                Paper-cut keys made from a real piano photograph. Press one to hear the Steinway sample.
               </p>
             </div>
             <figure className="paper-cut p-3">

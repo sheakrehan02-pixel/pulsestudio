@@ -1,4 +1,4 @@
-# Music Lab
+# PulseStudio
 
 A browser practice room for rhythm, pitch, harmony, and listening.
 
@@ -16,6 +16,11 @@ This is a front-end prototype. Progress stays in `localStorage`. There is no acc
 - Photographs of Mozart, a concert-hall Steinway, piano hands, a Maelzel metronome, and museum instruments
 
 Every sound is a recording. Flute and violin come from only two or three recorded notes that are shifted in pitch, so they sound less natural far from A4.
+
+## On the iPhone
+
+The `ios/` folder is a Capacitor project. `RELEASE_IOS.md` has the whole route to the App Store, and
+`APP_STORE_LISTING.md` has the listing text. Publishing needs an adult's Apple Developer account.
 
 ## Stack
 
@@ -39,6 +44,8 @@ npm test        # scoring, listening questions, streaks and patterns
 npm run build
 ```
 
+Privacy: nothing is collected. The pages are at `/privacy` and `/support`.
+
 Recent changes are in [CHANGELOG.md](./CHANGELOG.md).
 
 ## Credits
@@ -61,4 +68,4 @@ Clicks are scheduled ahead on the Web Audio clock. Each tap is read on press, co
 - No MIDI input
 - Dynamics are volume only. One recording per piano note cannot show how a hard strike changes the tone
 - Pitch is matched by ear against recorded samples, not a microphone
-- The iOS folder is a Capacitor shell, not an App Store release
+- On the iPhone the app works with no connection, taps your hand on the beat, and can remind you daily. In a browser it does none of those

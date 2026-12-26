@@ -1,4 +1,4 @@
-// Session-based progress tracking for Music Lab
+// Session-based progress tracking for PulseStudio
 // Persists to localStorage for cross-session continuity
 
 import type { LabId } from "./labs";
@@ -124,6 +124,14 @@ function saveData(data: UserSessionData): void {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
   } catch {
     // ignore
+  }
+}
+
+export function clearProgress(): void {
+  try {
+    localStorage.removeItem(STORAGE_KEY);
+  } catch {
+    // Nothing was saved.
   }
 }
 

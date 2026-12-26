@@ -2,6 +2,8 @@
 // Piano, violin, flute, marimba, woodblock, clave, hi-hat: University of Iowa MIS.
 // Kick, snare, hi-hat: Wikimedia Commons drum-kit recordings.
 
+import { buzz } from "./native";
+
 type Voice = {
   stop: (when?: number) => void;
 };
@@ -370,7 +372,9 @@ export async function playEvents(events: { at: number; sound: ClipSound }[], lea
   const start = ctx.currentTime + lead;
   events.forEach((e, i) => {
     const r = ready[i];
-    if (r) playBuffer(ctx, r.buffer, { when: start + e.at, rate: r.rate, gain: r.gain, duration: e.sound.dur });
+    if (!r) return;
+    playBuffer(ctx, r.buffer, { when: start + e.at, rate: r.rate, gain: r.gain, duration: e.sound.dur });
+    if (e.sound.kind === "click") buzzAt(start + e.at);
   });
   lastPlay = `clip:${events.length}`;
   return start;
@@ -405,10 +409,17 @@ export function readWaveform(into: Float32Array<ArrayBuffer>): boolean {
   return true;
 }
 
+/** Tap the hand when a click is heard. Stopping the sound cancels it. */
+function buzzAt(when: number) {
+  scheduleAudioTimeout(() => buzz("beat"), Math.max(0, (when - heardTime()) * 1000));
+}
+
 /** Queue a click at an exact audio-clock time. Call loadClicks() first. */
 export function scheduleClick(when: number, sound: "woodblock" | "clave" = "clave", gain = 0.9): void {
   const buffer = percBuffers.get(sound);
-  if (buffer) playBuffer(getContext(), buffer, { when, gain });
+  if (!buffer) return;
+  playBuffer(getContext(), buffer, { when, gain });
+  buzzAt(when);
 }
 
 export async function playPianoNote(frequency: number, duration: number = 0.8) {

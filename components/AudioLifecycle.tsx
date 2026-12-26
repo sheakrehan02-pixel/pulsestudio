@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import { preloadAudio, stopAllAudio, unlockAudio } from "@/lib/audio";
+import { startNative } from "@/lib/native";
 
 export default function AudioLifecycle() {
   const pathname = usePathname();
@@ -15,6 +16,7 @@ export default function AudioLifecycle() {
     window.addEventListener("pointerdown", unlock);
     window.addEventListener("keydown", unlock);
     window.addEventListener("touchstart", unlock);
+    startNative();
     preloadAudio();
     return () => {
       window.removeEventListener("pointerdown", unlock);

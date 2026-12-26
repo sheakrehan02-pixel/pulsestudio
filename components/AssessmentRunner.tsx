@@ -27,6 +27,7 @@ const MEMORY_NOTES = [
   { label: "A", freq: 440 },
 ];
 import { tapProps } from "@/lib/tapProps";
+import { buzz } from "@/lib/native";
 
 interface AssessmentRunnerProps {
   questions: AssessmentQuestion[];
@@ -125,6 +126,7 @@ export default function AssessmentRunner({
     if (answered.current) return;
     answered.current = true;
     setFeedback(message);
+    buzz(answer.correct ? "right" : "wrong");
     answer.correct ? void playSuccessSound() : void playErrorSound();
     setTimeout(() => advance(answer), 1300);
   };

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { APP_NAME } from "@/lib/brand";
 
 export default function SiteFooter({ compact = false }: { compact?: boolean }) {
   return (
@@ -16,7 +17,7 @@ export default function SiteFooter({ compact = false }: { compact?: boolean }) {
           </Link>
           . Piano samples: University of Iowa Steinway B, recorded by Lawrence Fritts.
         </p>
-        <p className="shrink-0">Music Lab · a paper practice book</p>
+        <p className="shrink-0">{APP_NAME}, a paper practice book</p>
       </div>
     </footer>
   );

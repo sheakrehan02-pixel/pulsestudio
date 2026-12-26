@@ -13,6 +13,7 @@ import {
 } from "@/lib/sessionProgress";
 import { LABS } from "@/lib/labs";
 import PhotoBackdrop from "@/components/PhotoBackdrop";
+import AppSettings from "@/components/AppSettings";
 import SiteFooter from "@/components/SiteFooter";
 import { PHOTOS } from "@/lib/media";
 import { DOMAIN_LABELS, getWeakestDomains } from "@/lib/assessment";
@@ -195,6 +196,15 @@ export default function ProgressPage() {
             })}
           </div>
         </section>
+
+        <AppSettings
+          onCleared={() => {
+            setData(getSessionData());
+            setSuggestedLab(getSuggestedLab());
+            setRecommended(getRecommendedLabsFromSession(3));
+            setWeekly(getWeeklyProgress());
+          }}
+        />
 
         <SiteFooter compact />
       </div>

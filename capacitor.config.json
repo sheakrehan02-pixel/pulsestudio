@@ -1,11 +1,19 @@
 {
-  "appId": "com.musiclab.app",
-  "appName": "Music Lab",
+  "appId": "com.rehansheak.pulsestudio",
+  "appName": "PulseStudio",
   "webDir": "out",
+  "backgroundColor": "#c4a574",
   "server": {
     "androidScheme": "https"
   },
   "ios": {
-    "contentInset": "automatic"
+    "contentInset": "never"
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchAutoHide": true,
+      "launchShowDuration": 3000,
+      "backgroundColor": "#e6d3ae"
+    }
   }
 }
